@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import { healthRouter } from './routes/health.js';
+import { dashboardRouter } from './routes/dashboard.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 
 /** Builds the Express app. Dependencies are injected so tests can fake them. */
@@ -19,6 +20,7 @@ export function createApp({ db, clientOrigin }) {
   });
 
   app.use('/api/health', healthRouter({ db }));
+  app.use('/api', dashboardRouter({ db }));
 
   app.use(notFound);
   app.use(errorHandler);
