@@ -23,3 +23,9 @@ Metrics: `views | minutes | viewers | impressions | revenue`.
 
 Known data quirk: in the synthetic data, platform is fixed per country (US=Desktop, GB=Smart TV,
 IN=Mobile, CA=Tablet) and access type per platform, so some filter combinations are legitimately empty.
+
+## Caching (Redis)
+Responses are cached by route + normalised parameters (`ad:v1:<route>:<hash>`): filters 1 h, top titles
+and search 10 min, everything else 5 min. `X-Cache` is `HIT`, `MISS` or `BYPASS`. If Redis is down the
+API keeps working uncached (breaker retries after 30 s). Clear the cache with `npm run cache:flush -w server`;
+bump `CACHE_VERSION` in `server/src/cache/cacheKeys.js` to invalidate everything after a query change.

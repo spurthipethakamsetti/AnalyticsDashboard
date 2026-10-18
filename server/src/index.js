@@ -1,5 +1,6 @@
 import { loadConfig } from './config/env.js';
 import { createSnowflakeClient } from './db/snowflake.js';
+import { createCache } from './cache/redis.js';
 import { createApp } from './app.js';
 
 let config;
@@ -11,7 +12,8 @@ try {
 }
 
 const db = createSnowflakeClient(config.snowflake);
-const app = createApp({ db, clientOrigin: config.clientOrigin });
+const cache = createCache({ url: config.redisUrl });
+const app = createApp({ db, cache, clientOrigin: config.clientOrigin });
 
 const server = app.listen(config.port, () => {
   console.log(`API listening on http://localhost:${config.port}`);
@@ -19,7 +21,7 @@ const server = app.listen(config.port, () => {
 
 async function shutdown() {
   server.close();
-  await db.close();
+  await Promise.all([db.close(), cache.close()]);
   process.exit(0);
 }
 process.on('SIGINT', shutdown);

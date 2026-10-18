@@ -4,10 +4,11 @@ import helmet from 'helmet';
 import cors from 'cors';
 import { healthRouter } from './routes/health.js';
 import { dashboardRouter } from './routes/dashboard.js';
+import { createNoopCache } from './cache/redis.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 
 /** Builds the Express app. Dependencies are injected so tests can fake them. */
-export function createApp({ db, clientOrigin }) {
+export function createApp({ db, cache = createNoopCache(), clientOrigin }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -19,8 +20,8 @@ export function createApp({ db, clientOrigin }) {
     next();
   });
 
-  app.use('/api/health', healthRouter({ db }));
-  app.use('/api', dashboardRouter({ db }));
+  app.use('/api/health', healthRouter({ db, cache }));
+  app.use('/api', dashboardRouter({ db, cache }));
 
   app.use(notFound);
   app.use(errorHandler);

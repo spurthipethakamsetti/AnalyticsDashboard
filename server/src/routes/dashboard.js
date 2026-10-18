@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { parseQuery } from '../validation/params.js';
+import { buildKey, TTL } from '../cache/cacheKeys.js';
 import {
+  getDateBounds,
   getFilterOptions,
   getKpis,
   getTimeseries,
@@ -10,44 +12,58 @@ import {
   resolveRange,
 } from '../db/queries.js';
 
-export function dashboardRouter({ db }) {
+export function dashboardRouter({ db, cache }) {
   const router = Router();
+
+  // Query functions read the data's date bounds through the cache.
+  const qdb = {
+    executeQuery: (...args) => db.executeQuery(...args),
+    getBounds: async () => (await cache.wrap(buildKey('bounds'), TTL.bounds, () => getDateBounds(db))).value,
+  };
+
+  /** Read-through cache keyed by the normalised (validated, range-resolved) parameters. */
+  async function respond(res, name, ttl, params, compute) {
+    const { value, status } = await cache.wrap(buildKey(name, params), ttl, compute);
+    res.set('X-Cache', status).json(value);
+  }
 
   router.get('/filters', async (req, res) => {
     parseQuery('filters', req.query);
-    res.json(await getFilterOptions(db));
+    await respond(res, 'filters', TTL.filters, {}, () => getFilterOptions(qdb));
   });
 
   router.get('/kpis', async (req, res) => {
-    const f = await resolveRange(db, parseQuery('kpis', req.query));
-    res.json(await getKpis(db, f));
+    const f = await resolveRange(qdb, parseQuery('kpis', req.query));
+    await respond(res, 'kpis', TTL.kpis, f, () => getKpis(qdb, f));
   });
 
   router.get('/timeseries', async (req, res) => {
     const { metric, grain, compare, ...filters } = parseQuery('timeseries', req.query);
-    const f = await resolveRange(db, filters);
-    res.json(await getTimeseries(db, f, { metric, grain, compare }));
+    const f = await resolveRange(qdb, filters);
+    await respond(res, 'timeseries', TTL.timeseries, { ...f, metric, grain, compare }, () =>
+      getTimeseries(qdb, f, { metric, grain, compare }),
+    );
   });
 
   router.get('/breakdown', async (req, res) => {
     const { metric, by, limit, ...filters } = parseQuery('breakdown', req.query);
-    const f = await resolveRange(db, filters);
-    res.json(await getBreakdown(db, f, { metric, by, limit }));
+    const f = await resolveRange(qdb, filters);
+    await respond(res, 'breakdown', TTL.breakdown, { ...f, metric, by, limit }, () => getBreakdown(qdb, f, { metric, by, limit }));
   });
 
   router.get('/top-titles', async (req, res) => {
     const { metric, limit, ...filters } = parseQuery('topTitles', req.query);
-    const f = await resolveRange(db, filters);
-    res.json(await getTopTitles(db, f, { metric, limit }));
+    const f = await resolveRange(qdb, filters);
+    await respond(res, 'top-titles', TTL.topTitles, { ...f, metric, limit }, () => getTopTitles(qdb, f, { metric, limit }));
   });
 
-  router.get('/search/titles', async (req, res) => {
-    res.json(await searchValues(db, 'titles', parseQuery('search', req.query)));
-  });
-
-  router.get('/search/series', async (req, res) => {
-    res.json(await searchValues(db, 'series', parseQuery('search', req.query)));
-  });
+  for (const kind of ['titles', 'series']) {
+    router.get(`/search/${kind}`, async (req, res) => {
+      const p = parseQuery('search', req.query);
+      // ILIKE is case-insensitive, so normalise the key.
+      await respond(res, `search-${kind}`, TTL.search, { q: p.q.toLowerCase(), limit: p.limit }, () => searchValues(qdb, kind, p));
+    });
+  }
 
   return router;
 }

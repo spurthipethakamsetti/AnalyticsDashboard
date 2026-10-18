@@ -17,10 +17,13 @@ export async function getDateBounds(db) {
 
 const DEFAULT_RANGE_DAYS = 14;
 
+/** Uses the (cacheable) bounds provider when the caller supplies one. */
+const boundsOf = (db) => (db.getBounds ? db.getBounds() : getDateBounds(db));
+
 /** Fills missing from/to: the last 14 days of data. */
 export async function resolveRange(db, f) {
   if (f.from && f.to) return { ...f };
-  const { min, max } = await getDateBounds(db);
+  const { min, max } = await boundsOf(db);
   if (!max) return { ...f, from: f.from ?? '1970-01-01', to: f.to ?? '1970-01-01' };
   const to = f.to ?? max;
   let from = f.from ?? addDays(to, -(DEFAULT_RANGE_DAYS - 1));
@@ -29,7 +32,7 @@ export async function resolveRange(db, f) {
 }
 
 export async function getFilterOptions(db) {
-  const bounds = await getDateBounds(db);
+  const bounds = await boundsOf(db);
   const distinct = (key, col, label = col) =>
     `SELECT '${key}' AS K, ${col} AS V, ${label} AS L FROM ${VIEW} GROUP BY ${col}, ${label}`;
   const rows = await db.executeQuery(
@@ -56,7 +59,7 @@ export async function getKpis(db, f) {
     [f.from, ...where.binds],
   );
   // A % change is only meaningful when the whole previous period lies inside the data.
-  const { min } = await getDateBounds(db);
+  const { min } = await boundsOf(db);
   const previousComplete = Boolean(min) && prev.from >= min;
   const kpis = {};
   for (const k of METRIC_KEYS) {

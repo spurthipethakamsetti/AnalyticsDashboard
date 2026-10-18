@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 const schema = z.object({
   PORT: z.coerce.number().int().positive().default(3001),
+  REDIS_URL: z.string().min(1).default('redis://localhost:6379'),
   CLIENT_ORIGIN: z.string().url().default('http://localhost:5173'),
   SNOWFLAKE_ACCOUNT: z.string().min(1),
   SNOWFLAKE_USER: z.string().min(1),
@@ -26,6 +27,7 @@ export function loadConfig(env = process.env) {
   return {
     port: e.PORT,
     clientOrigin: e.CLIENT_ORIGIN,
+    redisUrl: e.REDIS_URL,
     snowflake: {
       account: e.SNOWFLAKE_ACCOUNT,
       username: e.SNOWFLAKE_USER,
