@@ -14,6 +14,7 @@ const [url, out, ...flags] = process.argv.slice(2);
 const opt = (name, def) => flags.find((f) => f.startsWith(`--${name}=`))?.split('=').slice(1).join('=') ?? def;
 const dark = flags.includes('--dark');
 const width = Number(opt('width', 1280));
+const asks = flags.filter((f) => f.startsWith('--ask=')).map((f) => f.slice(6));
 const clicks = flags.filter((f) => f.startsWith('--click=')).map((f) => f.slice(8));
 const CHROME = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
@@ -25,6 +26,11 @@ page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(url, { waitUntil: 'networkidle' });
 await settle(page);
+for (const q of asks) {
+  await page.fill('#ask-input', q);
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.answer, [aria-label="Ask a question"] [role=alert]', { timeout: 90000 });
+}
 for (const text of clicks) {
   await page.getByText(text, { exact: false }).first().click();
   await settle(page);

@@ -193,3 +193,26 @@ details.data-table summary { cursor: pointer; color: var(--text-2); }
   .kpi .value { font-size: 22px; }
   .popover { max-width: calc(100vw - 32px); }
 }
+
+/* Ask a question */
+.btn.primary { background: var(--series-1); border-color: var(--series-1); color: #fff; font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.08); background: var(--series-1); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ask-form { display: flex; gap: 8px; }
+.ask-input { flex: 1; min-width: 0; padding: 10px 14px; border-radius: 22px; border: 1px solid var(--border); background: var(--page); font-size: 15px; }
+.ask-input:focus-visible { outline-offset: 0; }
+.ask .btn.primary { border-radius: 22px; padding: 8px 20px; }
+.suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip-btn { padding: 4px 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--ghost); font-size: 13px; color: var(--text-2); }
+.chip-btn:hover:not(:disabled) { color: var(--text); border-color: var(--series-1); }
+.chip-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ask .hint { margin: 8px 0 0; color: var(--text-muted); font-size: 12.5px; }
+.answer { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); display: grid; gap: 10px; }
+.answer header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 0; }
+.answer h2 { font-size: 16px; margin: 0; }
+.hero { padding: 6px 0 2px; }
+.hero-value { font-size: 48px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+.bar-row.static { cursor: default; }
+.bar-row.static:hover { background: none; }
+.sql { margin: 8px 0 0; padding: 10px 12px; background: var(--page); border: 1px solid var(--border); border-radius: 8px; overflow-x: auto; font: 12.5px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+@media (max-width: 560px) { .ask-form { flex-direction: column; } .hero-value { font-size: 38px; } }

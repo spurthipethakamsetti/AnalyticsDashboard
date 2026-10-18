@@ -6,6 +6,7 @@ import { KpiTabs } from './components/KpiTabs.jsx';
 import { TimeSeriesPanel } from './components/TimeSeriesPanel.jsx';
 import { BreakdownPanel } from './components/BreakdownPanel.jsx';
 import { TopContentTable } from './components/TopContentTable.jsx';
+import { AskPanel } from './components/AskPanel.jsx';
 
 const BREAKDOWNS = [
   { title: 'Platform', by: 'platform', filterKey: 'platform' },
@@ -45,6 +46,8 @@ export default function App() {
           {bounds ? `Synthetic data · ${formatRange(bounds.min, bounds.max)}` : 'Loading…'}
         </span>
       </div>
+
+      <AskPanel />
 
       <FilterBar state={filters} actions={actions} options={options.data} range={range} />
       <KpiTabs data={kpis.data} metric={filters.metric} onSelect={actions.setMetric} loading={kpis.loading} />

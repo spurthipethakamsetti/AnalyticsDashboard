@@ -21,11 +21,10 @@ export function toQuery(params = {}) {
   return parts.join('&');
 }
 
-export async function getJson(path, params, signal) {
-  const qs = toQuery(params);
+async function request(url, init) {
   let res;
   try {
-    res = await fetch(qs ? `${path}?${qs}` : path, { signal, headers: { Accept: 'application/json' } });
+    res = await fetch(url, init);
   } catch (err) {
     if (err.name === 'AbortError') throw err;
     throw new ApiError('Cannot reach the server. Check that the API is running.');
@@ -41,4 +40,13 @@ export async function getJson(path, params, signal) {
     throw new ApiError(e?.message ?? `Request failed (${res.status}).`, { code: e?.code, status: res.status, requestId: e?.requestId });
   }
   return body;
+}
+
+export function getJson(path, params, signal) {
+  const qs = toQuery(params);
+  return request(qs ? `${path}?${qs}` : path, { signal, headers: { Accept: 'application/json' } });
+}
+
+export function postJson(path, body, signal) {
+  return request(path, { method: 'POST', signal, headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
