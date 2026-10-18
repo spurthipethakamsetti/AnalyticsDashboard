@@ -1,8 +1,8 @@
 -- Curated, denormalised event-grain view. The dashboard and the text-to-SQL
 -- layer read from this view only; base tables are never queried directly.
--- LEFT JOINs keep events whose media/series key is missing from the dimensions
--- (203 and 2,054 events respectively) and label them 'Unknown'.
-CREATE OR REPLACE VIEW ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS AS
+-- LEFT JOINs keep standalone titles (movies have no series -> 'No series') and any events whose
+-- key is missing from the dimensions (-> 'Unknown'). COPY GRANTS preserves DASH_NL_RO's SELECT.
+CREATE OR REPLACE VIEW ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS COPY GRANTS AS
 SELECT
     f.STREAM_EVENT_ID                       AS EVENT_ID,
     f.UTC_DATE                              AS EVENT_DATE,
@@ -11,7 +11,7 @@ SELECT
     COALESCE(m.MEDIA_TYPE, 'Unknown')       AS MEDIA_TYPE,
     COALESCE(m.STREAMING_TYPE, 'Unknown')   AS STREAMING_TYPE,
     f.SERIES_ID                             AS SERIES_ID,
-    COALESCE(s.SERIES_TITLE, 'Unknown')     AS SERIES_TITLE,
+    CASE WHEN f.SERIES_ID IS NULL THEN 'No series' ELSE COALESCE(s.SERIES_TITLE, 'Unknown') END AS SERIES_TITLE,
     f.DEVICE_TYPE                           AS PLATFORM,
     f.OPERATING_SYSTEM                      AS OPERATING_SYSTEM,
     f.COUNTRY_CODE                          AS COUNTRY_CODE,
