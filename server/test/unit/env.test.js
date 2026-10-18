@@ -14,6 +14,7 @@ describe('loadConfig', () => {
   it('returns a typed config with defaults', () => {
     const c = loadConfig(valid);
     expect(c.port).toBe(3001);
+    expect(c.host).toBe('127.0.0.1'); // loopback unless explicitly overridden
     expect(c.snowflake.username).toBe('user');
     expect(c.snowflake.role).toBeUndefined();
   });

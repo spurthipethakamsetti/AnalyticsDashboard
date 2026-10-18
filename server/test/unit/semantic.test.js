@@ -109,6 +109,16 @@ describe('createLlmClient', () => {
     }
   });
 
+  it('scrubs the API key from error details that get logged', async () => {
+    const echo = createLlmClient(config, { fetchImpl: async () => reply({}, { ok: false, status: 401, text: async () => 'Incorrect API key provided: sk-test-secret' }) });
+    const err = await echo.complete({ system: 's', user: 'u' }).catch((e) => e);
+    expect(err.cause.message).not.toContain('sk-test-secret');
+    expect(err.cause.message).toContain('***');
+    const net = createLlmClient(config, { fetchImpl: async () => { throw new TypeError('request to https://x?key=sk-test-secret failed'); } });
+    const e2 = await net.complete({ system: 's', user: 'u' }).catch((e) => e);
+    expect(e2.cause.message).not.toContain('sk-test-secret');
+  });
+
   it('maps a rejected request to 502 and an empty reply to 502, never leaking the key or body', async () => {
     const c = createLlmClient(config, { fetchImpl: async () => reply({}, { ok: false, status: 401, text: async () => 'bad key sk-test-secret' }) });
     const err = await c.complete({ system: 's', user: 'u' }).catch((e) => e);

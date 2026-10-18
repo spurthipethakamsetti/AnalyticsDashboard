@@ -1,54 +1,106 @@
-# Analytics_Dashboard
-Media analytics dashboard on synthetic Snowflake data. See CLAUDE.md for rules.
+# Media analytics dashboard
 
-## Local setup
-1. `cp .env.example .env` and fill in values.
-2. `docker compose up -d redis`
-3. `npm install`, then `npm test`
+A YouTube Studio-style analytics dashboard over media streaming data in Snowflake, with a natural-language
+"Ask" box that turns plain questions into validated, read-only SQL.
 
-## API (all read-only, backed by `V_STREAM_EVENTS`)
-Common filters: `from`, `to` (YYYY-MM-DD, default last 14 days of data), and comma-separated
+```
+Browser (React + Recharts)  ──►  Express API  ──►  Redis (response cache, optional)
+        │                           │   │
+        │                           │   └──►  Snowflake  (read-only service user, one curated view)
+        └── "Ask a question" ───────┘            ▲
+                                    └──► LLM ────┘  (any OpenAI-compatible API; sees schema, never rows)
+                                          └─ SQL is validated before it can run
+```
+
+| Layer | Tech | Where |
+|---|---|---|
+| UI | React 18, Vite, Recharts | `client/` |
+| API | Node 20+, Express 5 | `server/src/` |
+| Cache | Redis 7 (fails open) | `server/src/cache/` |
+| Data | Snowflake: tables, one curated view, a SELECT-only role | `db/` |
+| Natural language | OpenAI-compatible chat API + a strict SQL validator | `server/src/semantic/`, `semantic/` |
+
+## Quick start
+
+**Prerequisites:** Node 20+, Docker (for Redis), a Snowflake account, and optionally an LLM API key (for "Ask").
+
+1. **Snowflake.** The dashboard reads `ANALYTICS_DB.PUBLIC` tables `FACT_STREAM_CONSUMPTION`, `DIM_MEDIA`, `DIM_SERIES`.
+   Run the scripts in `db/` in order as an admin: `05_rebuild_fact.sql` (optional: regenerates realistic mock data),
+   `01_views.sql` (curated view), `02_readonly_role.sql`, then `04_service_user.sql` (key-pair service user).
+   `03_verify.sql` and `06_validate_rebuild.sql` check the results.
+2. **Key pair** for the service user: generate with `openssl` (see comments in `db/04_service_user.sql`); keep the private key outside the repo.
+3. **Configure:** `cp .env.example .env` and fill it in (account, service user, key path; optionally `LLM_*`). Never commit `.env`.
+4. **Install and run:**
+   ```
+   npm install
+   docker compose up -d redis     # optional: the API works uncached without it
+   npm run dev:server             # API  http://127.0.0.1:3001
+   npm run dev:client             # UI   http://localhost:5173
+   ```
+
+## Using it
+- **KPI tiles are tabs.** Click Views, Watch time, Viewers, Ad impressions or Ad revenue to switch the main chart.
+- **Click anything to filter:** a bar, a table row, or use the filter row. Chips show and remove active filters.
+  The URL holds the whole view, so you can share or reload it. Date presets count back from the last day of data.
+- **Ask a question** at the top. "What can I ask?" lists the topics and runs examples on click.
+  "Show the SQL that ran" always reveals exactly what was executed.
+
+## Tests
+| Command | What it covers |
+|---|---|
+| `npm test` | 285 unit and integration tests: server logic, SQL validator attack corpus, cache, API contracts, React components |
+| `npm run test:e2e` | 53 browser and HTTP tests: real Chrome + real server code with a fake database and model (hermetic, free, deterministic) |
+| `npm run llm:check -w server` | Live: asks your configured model a few questions and shows what the validator would allow (no database) |
+| `npm run shot -- <url> e2e/shots/x.png [--dark] [--width=390] [--ask="..."]` | Screenshot helper for visual review |
+
+## API
+All read-only, backed by `V_STREAM_EVENTS`. Common filters: `from`, `to` (YYYY-MM-DD; default last 14 days of data) and comma-separated
 `platform`, `country` (code), `title`, `series`, `mediaType`, `streamingType`, `accessType`.
 Metrics: `views | minutes | viewers | impressions | revenue`.
 
 | Endpoint | Returns |
 |---|---|
-| `GET /api/health` | Snowflake status |
-| `GET /api/filters` | Filter options and data date bounds |
-| `GET /api/kpis` | 5 KPIs, previous period, % change (`null` if previous period is outside the data) |
-| `GET /api/timeseries?metric=&grain=day\|week\|month&compare=1` | Points, optional previous-period series |
-| `GET /api/breakdown?by=platform\|country\|media_type\|streaming_type\|access_type\|series&metric=&limit=` | Ranked items |
+| `GET /api/health` | Snowflake and Redis status |
+| `GET /api/filters` | Filter options and the data's date bounds |
+| `GET /api/kpis` | 5 KPIs with previous period and % change (`null` if the previous period is outside the data) |
+| `GET /api/timeseries?metric=&grain=day\|week\|month&compare=1` | Points, optional previous-period series, partial-bucket flags |
+| `GET /api/breakdown?by=platform\|country\|media_type\|streaming_type\|access_type\|series&metric=&limit=` | Ranked `{key, label, value}` |
 | `GET /api/top-titles?metric=&limit=` | Titles with all five metrics |
 | `GET /api/search/titles?q=` / `GET /api/search/series?q=` | Typeahead for filters |
+| `POST /api/ask` `{question}` | `{sql, columns, rows, rowCount, truncated, model, elapsedMs}` |
 
-Known data quirk: in the synthetic data, platform is fixed per country (US=Desktop, GB=Smart TV,
-IN=Mobile, CA=Tablet) and access type per platform, so some filter combinations are legitimately empty.
+Errors always look like `{ "error": { "code", "message", "requestId" } }`; internals are never returned.
 
-## Caching (Redis)
-Responses are cached by route + normalised parameters (`ad:v1:<route>:<hash>`): filters 1 h, top titles
-and search 10 min, everything else 5 min. `X-Cache` is `HIT`, `MISS` or `BYPASS`. If Redis is down the
-API keeps working uncached (breaker retries after 30 s). Clear the cache with `npm run cache:flush -w server`;
-bump `CACHE_VERSION` in `server/src/cache/cacheKeys.js` to invalidate everything after a query change.
+### Natural-language questions
+Prompt (built from `semantic/*.json`: schema, metric definitions, examples; never row data) → model → SQL extracted →
+**validated** (`server/src/semantic/sqlValidator.js`: one `SELECT`, only `V_STREAM_EVENTS`, allowlisted functions, no comments,
+`LIMIT ≤ 1000` forced) → executed as the SELECT-only service user with a 20 s timeout. One automatic correction retry.
+Rate limited to 10 per minute per client. No endpoint accepts raw SQL.
 
-## Running the dashboard
+Choose a provider with `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` (any OpenAI-compatible API: Gemini, OpenAI, Groq, OpenRouter, local Ollama).
+Pick a **fast, non-"thinking" model** (e.g. `gemini-flash-lite-latest`): thinking models take 20 s or more even for simple questions.
+
+### Caching
+Responses are cached by route + normalised parameters (`ad:v1:<route>:<hash>`): filters 1 h, top titles and search 10 min, the rest 5 min.
+`X-Cache` is `HIT`, `MISS` or `BYPASS`. If Redis is down the API keeps working uncached (a breaker retries after 30 s).
+Clear with `npm run cache:flush -w server`; bump `CACHE_VERSION` in `server/src/cache/cacheKeys.js` after changing queries.
+
+## Project layout
 ```
-docker compose up -d redis      # optional: the API works uncached without it
-npm run dev:server              # API on http://localhost:3001
-npm run dev:client              # UI  on http://localhost:5173 (proxies /api)
-npm test                        # server + client tests
+client/            React app (components, hooks, URL-synced filter state) and its tests
+server/src/        config, db (Snowflake client, queries), cache, routes, middleware, semantic (LLM + validator)
+semantic/          schema.json, metrics.json, examples.json: what the model is told
+db/                SQL: view, roles, service user, data rebuild and validation
+e2e/               hermetic full-stack harness, browser and security suites, screenshot tool
 ```
-The UI is a YouTube Studio-style view: KPI tiles act as tabs for the main chart, date presets are anchored
-to the last day of data, every chart and the top-content table filter the whole dashboard on click, and the
-URL holds the current view so it can be shared. Screenshots for review: `npm run shot -- <url> e2e/shots/x.png [--dark] [--width=390]`
-(needs Chrome; set `CHROME_PATH` if it is not in the default location).
 
-## Natural-language questions (`POST /api/ask`)
-`{ "question": "Which 3 countries earn the most ad revenue?" }` -> `{ sql, columns, rows, rowCount, truncated, model, elapsedMs }`.
-Flow: prompt built from `semantic/*.json` (schema, metric definitions, examples; never row data) -> LLM -> SQL extracted ->
-**validated** (`server/src/semantic/sqlValidator.js`: one SELECT, only `V_STREAM_EVENTS`, allowlisted functions, no comments,
-LIMIT <= 1000 forced) -> executed as the SELECT-only service user with a 20 s timeout. One automatic correction retry; the
-endpoint is rate limited (10 per minute per client) and never accepts raw SQL.
+## Security
+See [SECURITY.md](SECURITY.md) for the threat model, controls, the review results and known limitations.
+The short version: the app is **local-only with no login** (it binds to 127.0.0.1); the database user can only `SELECT` from
+one view; model output is untrusted and validated before execution.
 
-Provider: any OpenAI-compatible API via `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` in `.env` (see `.env.example`).
-Check a provider without touching Snowflake: `npm run llm:check -w server`.
-Errors: `CANNOT_ANSWER` / `QUERY_FAILED` (422), `RATE_LIMITED` (429), `LLM_UNAVAILABLE` (503), `LLM_TIMEOUT` (504).
+## Troubleshooting
+- **`/api/health` shows `snowflake: down`:** check the `SNOWFLAKE_*` values, that the public key is registered on the service user, and the key path.
+- **Ask returns `LLM_UNAVAILABLE`:** the provider is rate limiting or down (free tiers have quotas); try again or switch `LLM_MODEL`.
+- **Ask is very slow:** the model is probably a "thinking" model, or a local model on CPU. Use a fast hosted model.
+- **Empty charts for a filter combination:** that combination has no data. Clear a filter chip.

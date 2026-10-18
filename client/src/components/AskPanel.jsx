@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { postJson } from '../api/client.js';
 import { ResultView } from './ResultView.jsx';
+import { Popover } from './Popover.jsx';
+import { AskHelp } from './AskHelp.jsx';
 
 const SUGGESTIONS = [
   'Which 3 countries earn the most ad revenue?',
@@ -58,6 +60,9 @@ export function AskPanel() {
       </form>
 
       <div className="suggestions" aria-label="Example questions">
+        <Popover label="What can I ask?" ariaLabel="What can I ask?" panelClassName="wide">
+          {(close) => <AskHelp onPick={(q) => { close(); setQuestion(q); submit(q); }} />}
+        </Popover>
         {SUGGESTIONS.map((s) => (
           <button key={s} type="button" className="chip-btn" disabled={status === 'loading'} onClick={() => { setQuestion(s); submit(s); }}>{s}</button>
         ))}

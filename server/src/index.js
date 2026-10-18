@@ -17,8 +17,8 @@ const cache = createCache({ url: config.redisUrl });
 const llm = createLlmClient(config.llm);
 const app = createApp({ db, cache, llm, clientOrigin: config.clientOrigin });
 
-const server = app.listen(config.port, () => {
-  console.log(`API listening on http://localhost:${config.port}`);
+const server = app.listen(config.port, config.host, () => {
+  console.log(`API listening on http://${config.host}:${config.port}`);
 });
 
 async function shutdown() {

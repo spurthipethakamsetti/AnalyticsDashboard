@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 /** Button that opens a floating panel; closes on outside click or Escape. */
-export function Popover({ label, count = 0, children, ariaLabel }) {
+export function Popover({ label, count = 0, children, ariaLabel, panelClassName = '' }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -27,7 +27,7 @@ export function Popover({ label, count = 0, children, ariaLabel }) {
         <span aria-hidden="true">▾</span>
       </button>
       {open && (
-        <div className="popover" role="dialog" aria-label={ariaLabel ?? String(label)}>
+        <div className={`popover ${panelClassName}`.trim()} role="dialog" aria-label={ariaLabel ?? String(label)}>
           {typeof children === 'function' ? children(() => setOpen(false)) : children}
         </div>
       )}

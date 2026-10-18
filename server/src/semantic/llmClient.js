@@ -1,5 +1,8 @@
 import { AppError } from '../errors.js';
 
+/** Providers sometimes echo credentials back in error bodies; scrub before anything is logged. */
+const scrub = (text, secret) => (secret ? String(text).split(secret).join('***') : String(text));
+
 /**
  * Minimal client for any OpenAI-compatible chat-completions endpoint: OpenAI,
  * Ollama (http://localhost:11434/v1), Groq, OpenRouter, and others. The provider
@@ -31,14 +34,14 @@ export function createLlmClient(config, { fetchImpl = globalThis.fetch } = {}) {
       });
     } catch (err) {
       if (err?.name === 'AbortError') throw new AppError('LLM_TIMEOUT', 504, 'The language model took too long to respond.', { cause: err });
-      throw new AppError('LLM_UNAVAILABLE', 503, 'The language model is currently unavailable.', { cause: err });
+      throw new AppError('LLM_UNAVAILABLE', 503, 'The language model is currently unavailable.', { cause: new Error(scrub(err?.message, apiKey)) });
     } finally {
       clearTimeout(timer);
     }
 
     if (!res.ok) {
       let detail = '';
-      try { detail = (await res.text()).slice(0, 300); } catch { /* ignore */ }
+      try { detail = scrub((await res.text()).slice(0, 300), apiKey); } catch { /* ignore */ }
       const busy = res.status === 429 || res.status >= 500;
       throw new AppError(busy ? 'LLM_UNAVAILABLE' : 'LLM_BAD_REQUEST', busy ? 503 : 502, busy ? 'The language model is busy or unavailable.' : 'The language model rejected the request.', {
         cause: new Error(`LLM HTTP ${res.status}: ${detail}`),

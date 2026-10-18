@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 const schema = z.object({
   PORT: z.coerce.number().int().positive().default(3001),
+  // Loopback by default: the API has no login, and /api/ask spends model and warehouse credits.
+  HOST: z.string().min(1).default('127.0.0.1'),
   REDIS_URL: z.string().min(1).default('redis://localhost:6379'),
   CLIENT_ORIGIN: z.string().url().default('http://localhost:5173'),
   SNOWFLAKE_ACCOUNT: z.string().min(1),
@@ -33,6 +35,7 @@ export function loadConfig(env = process.env) {
   const e = parsed.data;
   return {
     port: e.PORT,
+    host: e.HOST,
     clientOrigin: e.CLIENT_ORIGIN,
     redisUrl: e.REDIS_URL,
     snowflake: {

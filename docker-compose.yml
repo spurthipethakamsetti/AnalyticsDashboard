@@ -2,4 +2,5 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      # Loopback only: this Redis has no password, so it must not be reachable from the network.
+      - "127.0.0.1:6379:6379"

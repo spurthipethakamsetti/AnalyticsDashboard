@@ -31,6 +31,20 @@ describe('error contract', () => {
     expect(res.body.error.requestId).toBeTruthy();
   });
 
+  it('rejects an oversized body with 413 and a request id', async () => {
+    const res = await request(createApp({ db: {}, clientOrigin })).post('/api/health').set('Content-Type', 'application/json').send(JSON.stringify({ q: 'x'.repeat(20_000) }));
+    expect(res.status).toBe(413);
+    expect(res.body.error).toMatchObject({ code: 'PAYLOAD_TOO_LARGE' });
+    expect(res.body.error.requestId).toBeTruthy();
+    expect(res.headers['x-request-id']).toBe(res.body.error.requestId);
+  });
+
+  it('gives body-parser errors a request id', async () => {
+    const res = await request(createApp({ db: {}, clientOrigin })).post('/api/health').set('Content-Type', 'application/json').send('{bad');
+    expect(res.status).toBe(400);
+    expect(res.body.error.requestId).toBeTruthy();
+  });
+
   it('rejects malformed JSON with 400', async () => {
     const res = await request(createApp({ db: {}, clientOrigin })).post('/api/health').set('Content-Type', 'application/json').send('{bad');
     expect(res.status).toBe(400);

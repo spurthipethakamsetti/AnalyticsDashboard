@@ -4,7 +4,9 @@ import { mapSnowflakeError } from '../errors.js';
 const DEFAULT_TIMEOUT_SEC = 30;
 
 // The SDK logs connection details at INFO by default; keep only warnings and errors.
-snowflake.configure({ logLevel: 'WARN' });
+// Also turn on certificate-revocation (OCSP) checking, which this SDK version leaves off by default.
+// Fail-open: an unreachable OCSP responder does not block queries, but a revoked certificate is refused.
+snowflake.configure({ logLevel: 'WARN', ocspFailOpen: true });
 
 /**
  * Snowflake client using key-pair (JWT) auth. Connects lazily, reuses one
