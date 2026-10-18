@@ -15,6 +15,7 @@ const schema = z.object({
   LLM_BASE_URL: z.string().url().default('http://localhost:11434/v1'),
   LLM_MODEL: z.string().min(1).default('mistral'),
   LLM_API_KEY: z.string().optional(),
+  LLM_MAX_TOKENS: z.coerce.number().int().min(64).max(8192).default(2048),
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(120000),
   LLM_TOKEN_PARAM: z.enum(['max_tokens', 'max_completion_tokens']).default('max_tokens'),
 });
@@ -47,6 +48,7 @@ export function loadConfig(env = process.env) {
       baseUrl: e.LLM_BASE_URL,
       model: e.LLM_MODEL,
       apiKey: e.LLM_API_KEY || undefined,
+      maxTokens: e.LLM_MAX_TOKENS,
       timeoutMs: e.LLM_TIMEOUT_MS,
       tokenParam: e.LLM_TOKEN_PARAM,
     },

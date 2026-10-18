@@ -41,13 +41,14 @@ export function createSnowflakeClient(config, { sdk = snowflake } = {}) {
   }
 
   /** Runs one parameterised statement and resolves with its rows. */
-  async function executeQuery(sqlText, binds = [], { timeoutSec = DEFAULT_TIMEOUT_SEC, queryTag = 'dashboard' } = {}) {
+  async function executeQuery(sqlText, binds = [], { timeoutSec = DEFAULT_TIMEOUT_SEC, queryTag = 'dashboard', fetchAsString } = {}) {
     const conn = await connect();
     return new Promise((resolve, reject) => {
       conn.execute({
         sqlText,
         binds,
         parameters: { STATEMENT_TIMEOUT_IN_SECONDS: timeoutSec, QUERY_TAG: queryTag },
+        ...(fetchAsString ? { fetchAsString } : {}),
         complete: (err, _stmt, rows) => {
           if (err) {
             const mapped = mapSnowflakeError(err);

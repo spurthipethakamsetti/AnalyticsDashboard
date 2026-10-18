@@ -1,6 +1,7 @@
 import { loadConfig } from './config/env.js';
 import { createSnowflakeClient } from './db/snowflake.js';
 import { createCache } from './cache/redis.js';
+import { createLlmClient } from './semantic/llmClient.js';
 import { createApp } from './app.js';
 
 let config;
@@ -13,7 +14,8 @@ try {
 
 const db = createSnowflakeClient(config.snowflake);
 const cache = createCache({ url: config.redisUrl });
-const app = createApp({ db, cache, clientOrigin: config.clientOrigin });
+const llm = createLlmClient(config.llm);
+const app = createApp({ db, cache, llm, clientOrigin: config.clientOrigin });
 
 const server = app.listen(config.port, () => {
   console.log(`API listening on http://localhost:${config.port}`);

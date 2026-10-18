@@ -41,3 +41,14 @@ The UI is a YouTube Studio-style view: KPI tiles act as tabs for the main chart,
 to the last day of data, every chart and the top-content table filter the whole dashboard on click, and the
 URL holds the current view so it can be shared. Screenshots for review: `npm run shot -- <url> e2e/shots/x.png [--dark] [--width=390]`
 (needs Chrome; set `CHROME_PATH` if it is not in the default location).
+
+## Natural-language questions (`POST /api/ask`)
+`{ "question": "Which 3 countries earn the most ad revenue?" }` -> `{ sql, columns, rows, rowCount, truncated, model, elapsedMs }`.
+Flow: prompt built from `semantic/*.json` (schema, metric definitions, examples; never row data) -> LLM -> SQL extracted ->
+**validated** (`server/src/semantic/sqlValidator.js`: one SELECT, only `V_STREAM_EVENTS`, allowlisted functions, no comments,
+LIMIT <= 1000 forced) -> executed as the SELECT-only service user with a 20 s timeout. One automatic correction retry; the
+endpoint is rate limited (10 per minute per client) and never accepts raw SQL.
+
+Provider: any OpenAI-compatible API via `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` in `.env` (see `.env.example`).
+Check a provider without touching Snowflake: `npm run llm:check -w server`.
+Errors: `CANNOT_ANSWER` / `QUERY_FAILED` (422), `RATE_LIMITED` (429), `LLM_UNAVAILABLE` (503), `LLM_TIMEOUT` (504).
