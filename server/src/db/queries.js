@@ -1,6 +1,6 @@
 import { VIEW, METRICS, METRIC_KEYS, DIMENSIONS, GRAINS } from './metrics.js';
 import { buildWhere } from './where.js';
-import { addDays, eachDay, previousPeriod } from '../lib/dates.js';
+import { addDays, bucketEnd, eachDay, previousPeriod } from '../lib/dates.js';
 
 // All dashboard SQL lives here. Every value is a bind variable; identifiers
 // come only from the allowlists in metrics.js.
@@ -81,7 +81,14 @@ async function seriesFor(db, f, metric, grain, dates) {
     `SELECT TO_VARCHAR(DATE_TRUNC('${GRAINS[grain]}', EVENT_DATE), 'YYYY-MM-DD') AS D, ${METRICS[metric].agg} AS V FROM ${VIEW} WHERE ${where.sql} GROUP BY 1 ORDER BY 1`,
     where.binds,
   );
-  return rows.map((r) => ({ date: r.D, value: num(r.V) }));
+  // A week/month bucket that sticks out of the selected range only covers part of it.
+  const from = dates?.from ?? f.from;
+  const to = dates?.to ?? f.to;
+  return rows.map((r) => ({
+    date: r.D,
+    value: num(r.V),
+    ...(grain !== 'day' && (r.D < from || bucketEnd(r.D, grain) > to) && { partial: true }),
+  }));
 }
 
 function fillDays(points, from, to) {
@@ -107,12 +114,13 @@ export async function getTimeseries(db, f, { metric, grain, compare }) {
 
 export async function getBreakdown(db, f, { metric, by, limit }) {
   const where = buildWhere(f);
-  const col = DIMENSIONS[by];
+  const { value: valueCol, label: labelCol } = DIMENSIONS[by];
   const rows = await db.executeQuery(
-    `SELECT ${col} AS LABEL, ${METRICS[metric].agg} AS V FROM ${VIEW} WHERE ${where.sql} GROUP BY ${col} ORDER BY V DESC, LABEL LIMIT ${Number(limit)}`,
+    `SELECT ${valueCol} AS KEY, ${labelCol} AS LABEL, ${METRICS[metric].agg} AS V FROM ${VIEW} WHERE ${where.sql} GROUP BY ${valueCol}, ${labelCol} ORDER BY V DESC, LABEL LIMIT ${Number(limit)}`,
     where.binds,
   );
-  return { metric, by, range: { from: f.from, to: f.to }, items: rows.map((r) => ({ label: r.LABEL, value: num(r.V) })) };
+  // key = the value to send back as a filter (e.g. country code); label = what to display.
+  return { metric, by, range: { from: f.from, to: f.to }, items: rows.map((r) => ({ key: r.KEY, label: r.LABEL, value: num(r.V) })) };
 }
 
 export async function getTopTitles(db, f, { metric, limit }) {

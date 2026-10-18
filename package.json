@@ -2,11 +2,19 @@
   "name": "analytics-dashboard",
   "private": true,
   "type": "module",
-  "workspaces": ["server", "client"],
+  "workspaces": [
+    "server",
+    "client"
+  ],
   "scripts": {
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "dev:server": "npm run dev -w server",
+    "dev:client": "npm run dev -w client",
+    "build": "npm run build -w client",
+    "shot": "node e2e/screenshot.mjs"
   },
   "devDependencies": {
+    "playwright-core": "^1.64.1",
     "vitest": "^2.1.0"
   }
 }

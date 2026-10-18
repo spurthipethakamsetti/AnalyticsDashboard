@@ -31,3 +31,13 @@ export function eachDay(from, to) {
   for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
   return out;
 }
+
+/** Last day covered by the bucket that starts on `start` (grain: day | week | month). */
+export function bucketEnd(start, grain) {
+  if (grain === 'week') return addDays(start, 6);
+  if (grain === 'month') {
+    const [y, m] = start.split('-').map(Number);
+    return toIso(new Date(Date.UTC(y, m, 0)));
+  }
+  return start;
+}

@@ -29,3 +29,15 @@ Responses are cached by route + normalised parameters (`ad:v1:<route>:<hash>`): 
 and search 10 min, everything else 5 min. `X-Cache` is `HIT`, `MISS` or `BYPASS`. If Redis is down the
 API keeps working uncached (breaker retries after 30 s). Clear the cache with `npm run cache:flush -w server`;
 bump `CACHE_VERSION` in `server/src/cache/cacheKeys.js` to invalidate everything after a query change.
+
+## Running the dashboard
+```
+docker compose up -d redis      # optional: the API works uncached without it
+npm run dev:server              # API on http://localhost:3001
+npm run dev:client              # UI  on http://localhost:5173 (proxies /api)
+npm test                        # server + client tests
+```
+The UI is a YouTube Studio-style view: KPI tiles act as tabs for the main chart, date presets are anchored
+to the last day of data, every chart and the top-content table filter the whole dashboard on click, and the
+URL holds the current view so it can be shared. Screenshots for review: `npm run shot -- <url> e2e/shots/x.png [--dark] [--width=390]`
+(needs Chrome; set `CHROME_PATH` if it is not in the default location).

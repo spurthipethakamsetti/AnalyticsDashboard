@@ -16,14 +16,14 @@ export const METRICS = {
 };
 export const METRIC_KEYS = Object.keys(METRICS);
 
-/** Breakdown dimensions: API name -> column expression. */
+/** Breakdown dimensions: API name -> { value: filter column, label: display column }. */
 export const DIMENSIONS = {
-  platform: 'PLATFORM',
-  country: 'COUNTRY_NAME',
-  media_type: 'MEDIA_TYPE',
-  streaming_type: 'STREAMING_TYPE',
-  access_type: 'ACCESS_TYPE',
-  series: 'SERIES_TITLE',
+  platform: { value: 'PLATFORM', label: 'PLATFORM' },
+  country: { value: 'COUNTRY_CODE', label: 'COUNTRY_NAME' },
+  media_type: { value: 'MEDIA_TYPE', label: 'MEDIA_TYPE' },
+  streaming_type: { value: 'STREAMING_TYPE', label: 'STREAMING_TYPE' },
+  access_type: { value: 'ACCESS_TYPE', label: 'ACCESS_TYPE' },
+  series: { value: 'SERIES_TITLE', label: 'SERIES_TITLE' },
 };
 export const DIMENSION_KEYS = Object.keys(DIMENSIONS);
 

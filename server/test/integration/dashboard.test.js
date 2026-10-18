@@ -68,11 +68,26 @@ describe('GET /api/timeseries', () => {
   });
 });
 
+describe('GET /api/timeseries partial buckets', () => {
+  it('flags week buckets that stick out of the range, and only those', async () => {
+    const db = makeDb(() => [{ D: '2026-09-14', V: 1 }, { D: '2026-09-21', V: 2 }, { D: '2026-10-12', V: 3 }]);
+    const res = await get(db, '/api/timeseries?grain=week&from=2026-09-20&to=2026-10-14');
+    expect(res.body.points.map((p) => !!p.partial)).toEqual([true, false, true]);
+  });
+
+  it('flags a partial month, never a day', async () => {
+    const month = await get(makeDb(() => [{ D: '2026-09-01', V: 1 }, { D: '2026-10-01', V: 2 }]), '/api/timeseries?grain=month&from=2026-09-15&to=2026-10-31');
+    expect(month.body.points.map((p) => !!p.partial)).toEqual([true, false]);
+    const day = await get(makeDb(() => [{ D: '2026-10-01', V: 1 }]), '/api/timeseries?grain=day&from=2026-10-01&to=2026-10-01');
+    expect(day.body.points.every((p) => !p.partial)).toBe(true);
+  });
+});
+
 describe('GET /api/breakdown and /api/top-titles', () => {
   it('maps rows to items', async () => {
-    const db = makeDb(() => [{ LABEL: 'Mobile', V: '5' }]);
+    const db = makeDb(() => [{ KEY: 'Mobile', LABEL: 'Mobile', V: '5' }]);
     const res = await get(db, '/api/breakdown?by=platform&metric=revenue');
-    expect(res.body.items).toEqual([{ label: 'Mobile', value: 5 }]);
+    expect(res.body.items).toEqual([{ key: 'Mobile', label: 'Mobile', value: 5 }]);
   });
 
   it('returns all metrics per title', async () => {
