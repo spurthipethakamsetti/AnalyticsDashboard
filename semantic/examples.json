@@ -1,0 +1,42 @@
+[
+  {
+    "question": "How many views did we get in total?",
+    "sql": "SELECT COUNT(*) AS views FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS"
+  },
+  {
+    "question": "What are the top 5 titles by views?",
+    "sql": "SELECT MEDIA_TITLE, COUNT(*) AS views FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS GROUP BY MEDIA_TITLE ORDER BY views DESC LIMIT 5"
+  },
+  {
+    "question": "Show ad revenue by country.",
+    "sql": "SELECT COUNTRY_NAME, SUM(GROSS_AD_REVENUE) AS ad_revenue FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS GROUP BY COUNTRY_NAME ORDER BY ad_revenue DESC"
+  },
+  {
+    "question": "How many unique viewers watched on each platform?",
+    "sql": "SELECT PLATFORM, COUNT(DISTINCT VIEWER_ID) AS unique_viewers FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS GROUP BY PLATFORM ORDER BY unique_viewers DESC"
+  },
+  {
+    "question": "Daily views for the last 7 days of data.",
+    "sql": "SELECT EVENT_DATE, COUNT(*) AS views FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS WHERE EVENT_DATE > DATEADD('day', -7, (SELECT MAX(EVENT_DATE) FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS)) GROUP BY EVENT_DATE ORDER BY EVENT_DATE"
+  },
+  {
+    "question": "Total watch hours by month.",
+    "sql": "SELECT DATE_TRUNC('month', EVENT_DATE) AS month, SUM(VIEWING_MINUTES) / 60 AS watch_hours FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS GROUP BY month ORDER BY month"
+  },
+  {
+    "question": "Which series earned the most revenue on Smart TVs?",
+    "sql": "SELECT SERIES_TITLE, SUM(GROSS_AD_REVENUE) AS ad_revenue FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS WHERE PLATFORM = 'Smart TV' AND SERIES_TITLE <> 'No series' GROUP BY SERIES_TITLE ORDER BY ad_revenue DESC LIMIT 10"
+  },
+  {
+    "question": "What share of views comes from each plan?",
+    "sql": "SELECT ACCESS_TYPE, COUNT(*) AS views, ROUND(100 * COUNT(*) / SUM(COUNT(*)) OVER (), 1) AS pct_of_views FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS GROUP BY ACCESS_TYPE"
+  },
+  {
+    "question": "Compare average minutes per view for movies, episodes and clips.",
+    "sql": "SELECT MEDIA_TYPE, SUM(VIEWING_MINUTES) / NULLIF(COUNT(*), 0) AS avg_minutes_per_view FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS GROUP BY MEDIA_TYPE ORDER BY avg_minutes_per_view DESC"
+  },
+  {
+    "question": "What is the ad revenue per 1000 impressions in the US versus India?",
+    "sql": "SELECT COUNTRY_NAME, 1000 * SUM(GROSS_AD_REVENUE) / NULLIF(SUM(AD_IMPRESSIONS), 0) AS cpm FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS WHERE COUNTRY_CODE IN ('US', 'IN') GROUP BY COUNTRY_NAME"
+  }
+]

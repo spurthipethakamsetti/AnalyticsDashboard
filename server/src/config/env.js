@@ -11,6 +11,12 @@ const schema = z.object({
   SNOWFLAKE_DATABASE: z.string().min(1),
   SNOWFLAKE_SCHEMA: z.string().min(1),
   SNOWFLAKE_ROLE: z.string().min(1).optional(),
+  // Any OpenAI-compatible endpoint. Defaults to a local Ollama server (free).
+  LLM_BASE_URL: z.string().url().default('http://localhost:11434/v1'),
+  LLM_MODEL: z.string().min(1).default('mistral'),
+  LLM_API_KEY: z.string().optional(),
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(120000),
+  LLM_TOKEN_PARAM: z.enum(['max_tokens', 'max_completion_tokens']).default('max_tokens'),
 });
 
 /**
@@ -36,6 +42,13 @@ export function loadConfig(env = process.env) {
       database: e.SNOWFLAKE_DATABASE,
       schema: e.SNOWFLAKE_SCHEMA,
       role: e.SNOWFLAKE_ROLE,
+    },
+    llm: {
+      baseUrl: e.LLM_BASE_URL,
+      model: e.LLM_MODEL,
+      apiKey: e.LLM_API_KEY || undefined,
+      timeoutMs: e.LLM_TIMEOUT_MS,
+      tokenParam: e.LLM_TOKEN_PARAM,
     },
   };
 }

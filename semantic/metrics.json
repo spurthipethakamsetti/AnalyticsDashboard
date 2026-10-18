@@ -1,0 +1,10 @@
+[
+  { "name": "Views", "synonyms": ["streams", "plays", "events", "watches"], "sql": "COUNT(*)", "description": "Number of streaming events." },
+  { "name": "Viewing minutes", "synonyms": ["watch time", "minutes watched", "minutes"], "sql": "SUM(VIEWING_MINUTES)", "description": "Total minutes watched. For hours divide by 60." },
+  { "name": "Watch hours", "synonyms": ["hours watched", "hours"], "sql": "SUM(VIEWING_MINUTES) / 60", "description": "Total hours watched." },
+  { "name": "Unique viewers", "synonyms": ["viewers", "audience", "users"], "sql": "COUNT(DISTINCT VIEWER_ID)", "description": "Distinct viewers." },
+  { "name": "Ad impressions", "synonyms": ["impressions", "ads shown"], "sql": "SUM(AD_IMPRESSIONS)", "description": "Total ads shown." },
+  { "name": "Gross ad revenue", "synonyms": ["revenue", "ad revenue", "earnings"], "sql": "SUM(GROSS_AD_REVENUE)", "description": "Total gross ad revenue in US dollars." },
+  { "name": "Average minutes per view", "synonyms": ["average watch time", "avg view duration"], "sql": "SUM(VIEWING_MINUTES) / NULLIF(COUNT(*), 0)", "description": "Mean minutes per streaming event." },
+  { "name": "Revenue per 1000 impressions (CPM)", "synonyms": ["cpm", "rpm"], "sql": "1000 * SUM(GROSS_AD_REVENUE) / NULLIF(SUM(AD_IMPRESSIONS), 0)", "description": "Gross ad revenue per thousand ad impressions." }
+]

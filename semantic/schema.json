@@ -1,0 +1,26 @@
+{
+  "view": "V_STREAM_EVENTS",
+  "qualifiedName": "ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS",
+  "dialect": "Snowflake",
+  "description": "One row per streaming event: one viewer watching one media title once. This is the ONLY relation queries may read.",
+  "columns": [
+    { "name": "EVENT_ID", "type": "TEXT", "description": "Unique id of the streaming event." },
+    { "name": "EVENT_DATE", "type": "DATE", "description": "UTC calendar date the event started." },
+    { "name": "MEDIA_ID", "type": "TEXT", "description": "Id of the media title watched." },
+    { "name": "MEDIA_TITLE", "type": "TEXT", "description": "Title name, e.g. 'Media Title 475'." },
+    { "name": "MEDIA_TYPE", "type": "TEXT", "description": "Kind of media.", "values": ["Movie", "Episode", "Clip"] },
+    { "name": "STREAMING_TYPE", "type": "TEXT", "description": "Live broadcast or video on demand.", "values": ["LIVE", "VOD"] },
+    { "name": "SERIES_ID", "type": "TEXT", "description": "Series the title belongs to; NULL for standalone movies." },
+    { "name": "SERIES_TITLE", "type": "TEXT", "description": "Series name, e.g. 'Series Title 15'; the text 'No series' for standalone movies." },
+    { "name": "PLATFORM", "type": "TEXT", "description": "Device category the viewer used.", "values": ["Mobile", "Smart TV", "Desktop", "Tablet"] },
+    { "name": "OPERATING_SYSTEM", "type": "TEXT", "description": "Device operating system.", "values": ["iOS", "Android", "Windows", "macOS", "Linux", "Android TV", "Tizen", "webOS", "Roku OS"] },
+    { "name": "COUNTRY_CODE", "type": "TEXT", "description": "ISO country code of the viewer.", "values": ["US", "GB", "CA", "IN"] },
+    { "name": "COUNTRY_NAME", "type": "TEXT", "description": "Country name of the viewer.", "values": ["United States", "United Kingdom", "Canada", "India"] },
+    { "name": "ACCESS_TYPE", "type": "TEXT", "description": "Viewer's plan. Only Ad-supported viewers see ads.", "values": ["Ad-supported", "Subscription"] },
+    { "name": "VIEWER_ID", "type": "TEXT", "description": "Id of the viewer; use COUNT(DISTINCT VIEWER_ID) for unique viewers." },
+    { "name": "VIEWING_MINUTES", "type": "FLOAT", "description": "Minutes watched in this event." },
+    { "name": "AD_IMPRESSIONS", "type": "NUMBER", "description": "Ads shown in this event (0 for Subscription)." },
+    { "name": "GROSS_AD_REVENUE", "type": "NUMBER(38,2)", "description": "Gross ad revenue in US dollars for this event (0 for Subscription)." }
+  ],
+  "dataRange": "Event dates are provided at runtime. Interpret relative dates ('last 7 days', 'yesterday') relative to the LAST event date in the data, never the system clock."
+}

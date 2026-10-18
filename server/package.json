@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "node --env-file=../.env --watch src/index.js",
     "start": "node --env-file=../.env src/index.js",
-    "cache:flush": "node --env-file=../.env scripts/flush-cache.js"
+    "cache:flush": "node --env-file=../.env scripts/flush-cache.js",
+    "llm:check": "node --env-file=../.env scripts/llm-check.js"
   },
   "dependencies": {
     "cors": "^2.8.6",
