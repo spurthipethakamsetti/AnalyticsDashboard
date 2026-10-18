@@ -1,0 +1,12 @@
+{
+  "name": "analytics-dashboard",
+  "private": true,
+  "type": "module",
+  "workspaces": ["server", "client"],
+  "scripts": {
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "vitest": "^2.1.0"
+  }
+}
