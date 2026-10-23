@@ -6,9 +6,9 @@ import { formatCompact, formatFull } from '../lib/format.js';
  * Ranked horizontal bars. Clicking a bar toggles that value as a dashboard filter.
  * The panel ignores its own filter when fetching, so the other options stay visible.
  */
-export function BreakdownPanel({ title, by, filterKey, metric, params, selected, onToggle, onReset, enabled }) {
+export function BreakdownPanel({ title, by, filterKey, metric, params, selected, onToggle, onReset, enabled, limit = 8, onSeeMore }) {
   const { [filterKey]: _own, ...rest } = params ?? {};
-  const query = useApi('/api/breakdown', { ...rest, by, metric, limit: 8 }, { enabled });
+  const query = useApi('/api/breakdown', { ...rest, by, metric, limit }, { enabled });
   const items = query.data?.items ?? [];
   const max = Math.max(1, ...items.map((i) => i.value));
   const total = items.reduce((s, i) => s + i.value, 0) || 1;
@@ -35,6 +35,7 @@ export function BreakdownPanel({ title, by, filterKey, metric, params, selected,
           );
         })}
       </div>
+      {onSeeMore && <button type="button" className="btn see-more" onClick={onSeeMore}>See more</button>}
     </Panel>
   );
 }

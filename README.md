@@ -39,17 +39,18 @@ Browser (React + Recharts)  ──►  Express API  ──►  Redis (response c
    ```
 
 ## Using it
-- **KPI tiles are tabs.** Click Views, Watch time, Viewers, Ad impressions or Ad revenue to switch the main chart.
-- **Click anything to filter:** a bar, a table row, or use the filter row. Chips show and remove active filters.
+- **Tabs:** Overview (the simple view: headline, 3 KPIs, chart, platform donut, top content), Content, Audience, Revenue.
+- **KPI tiles are tabs.** Click one to switch the main chart. **Click any bar, donut row or table row to filter**; chips show and remove filters.
   The URL holds the whole view, so you can share or reload it. Date presets count back from the last day of data.
-- **Ask a question** at the top. "What can I ask?" lists the topics and runs examples on click.
-  "Show the SQL that ran" always reveals exactly what was executed.
+- **See more** opens **Advanced mode**: pick a breakdown and metrics, use every filter, switch chart type, tick rows to filter, download CSV.
+- **Ask** (floating button, bottom right) opens a side drawer. It is closed by default and never shows the SQL.
+- Dark theme by default; the sun/moon button in the top bar switches to light.
 
 ## Tests
 | Command | What it covers |
 |---|---|
-| `npm test` | 285 unit and integration tests: server logic, SQL validator attack corpus, cache, API contracts, React components |
-| `npm run test:e2e` | 53 browser and HTTP tests: real Chrome + real server code with a fake database and model (hermetic, free, deterministic) |
+| `npm test` | ~290 unit and integration tests: server logic, SQL validator attack corpus, cache, API contracts, React components |
+| `npm run test:e2e` | 55 browser and HTTP tests: real Chrome + real server code with a fake database and model (hermetic, free, deterministic) |
 | `npm run llm:check -w server` | Live: asks your configured model a few questions and shows what the validator would allow (no database) |
 | `npm run shot -- <url> e2e/shots/x.png [--dark] [--width=390] [--ask="..."]` | Screenshot helper for visual review |
 

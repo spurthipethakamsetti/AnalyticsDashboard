@@ -13,8 +13,17 @@ const METRIC_KEYS = ['views', 'minutes', 'viewers', 'impressions', 'revenue'];
 const GRAINS = ['day', 'week', 'month'];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
+export const TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'content', label: 'Content' },
+  { id: 'audience', label: 'Audience' },
+  { id: 'revenue', label: 'Revenue' },
+];
+const ADV_KEYS = ['platform', 'country', 'media_type', 'streaming_type', 'access_type', 'series', 'title'];
+
 const emptyLists = () => Object.fromEntries(LIST_KEYS.map((k) => [k, []]));
-export const initialState = { preset: '28', from: null, to: null, metric: 'views', grain: 'day', lists: emptyLists() };
+// `tab` is the visible section; `adv` is the breakdown shown in Advanced mode (null = normal view).
+export const initialState = { preset: '28', from: null, to: null, metric: 'views', grain: 'day', tab: 'overview', adv: null, lists: emptyLists() };
 
 export function parseSearch(search) {
   const p = new URLSearchParams(search);
@@ -24,6 +33,8 @@ export function parseSearch(search) {
   if (ISO.test(p.get('from') ?? '') && ISO.test(p.get('to') ?? '')) Object.assign(s, { preset: 'custom', from: p.get('from'), to: p.get('to') });
   if (METRIC_KEYS.includes(p.get('metric'))) s.metric = p.get('metric');
   if (GRAINS.includes(p.get('grain'))) s.grain = p.get('grain');
+  if (TABS.some((t) => t.id === p.get('tab'))) s.tab = p.get('tab');
+  if (ADV_KEYS.includes(p.get('adv'))) s.adv = p.get('adv');
   for (const k of LIST_KEYS) s.lists[k] = (p.get(k) ?? '').split(',').filter(Boolean);
   return s;
 }
@@ -36,6 +47,8 @@ export function toSearch(state) {
   } else if (state.preset !== initialState.preset) p.set('range', state.preset);
   if (state.metric !== initialState.metric) p.set('metric', state.metric);
   if (state.grain !== initialState.grain) p.set('grain', state.grain);
+  if (state.tab !== initialState.tab) p.set('tab', state.tab);
+  if (state.adv) p.set('adv', state.adv);
   for (const k of LIST_KEYS) if (state.lists[k].length) p.set(k, state.lists[k].join(','));
   const s = p.toString();
   return s ? `?${s}` : '';
@@ -61,6 +74,10 @@ export function reducer(state, action) {
       return { ...state, metric: action.metric };
     case 'grain':
       return { ...state, grain: action.grain };
+    case 'tab':
+      return { ...state, tab: action.tab, adv: null };
+    case 'adv':
+      return { ...state, adv: action.dim };
     case 'toggle': {
       const cur = state.lists[action.key];
       const next = cur.includes(action.value) ? cur.filter((v) => v !== action.value) : [...cur, action.value];
@@ -90,6 +107,8 @@ export function useFilters() {
       setCustom: (from, to) => dispatch({ type: 'custom', from, to }),
       setMetric: (metric) => dispatch({ type: 'metric', metric }),
       setGrain: (grain) => dispatch({ type: 'grain', grain }),
+      setTab: (tab) => dispatch({ type: 'tab', tab }),
+      setAdv: (dim) => dispatch({ type: 'adv', dim }),
       toggle: (key, value) => dispatch({ type: 'toggle', key, value }),
       setList: (key, values) => dispatch({ type: 'set', key, values }),
       clear: () => dispatch({ type: 'clear' }),

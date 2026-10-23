@@ -21,12 +21,14 @@ const CHROME = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Applic
 mkdirSync(dirname(out), { recursive: true });
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: dark ? 'dark' : 'light' });
+if (!dark) await page.addInitScript(() => localStorage.setItem('theme', 'light')); // the app is dark unless told otherwise
 const errors = [];
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(url, { waitUntil: 'networkidle' });
 await settle(page);
 for (const q of asks) {
+  if (!(await page.locator('.drawer').isVisible())) await page.getByRole('button', { name: 'Ask', exact: true }).click();
   await page.fill('#ask-input', q);
   await page.keyboard.press('Enter');
   await page.waitForSelector('.answer, [aria-label="Ask a question"] [role=alert]', { timeout: 90000 });

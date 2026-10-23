@@ -34,7 +34,12 @@ async function settle(page) {
   await page.waitForLoadState('networkidle');
 }
 const tile = (page, name) => page.getByRole('tab', { name });
+const openAsk = async (page) => {
+  if (!(await page.locator('.drawer').isVisible())) await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await page.locator('#ask-input').waitFor();
+};
 const ask = async (page, question) => {
+  await openAsk(page);
   await page.fill('#ask-input', question);
   await page.keyboard.press('Enter');
   await page.waitForSelector('.answer, [aria-label="Ask a question"] [role=alert]', { timeout: 20_000 });
@@ -43,11 +48,14 @@ const ask = async (page, question) => {
 describe('dashboard', () => {
   it('loads with all widgets, no console errors and no failed requests', async () => {
     const { page, ctx, problems } = await open();
-    expect(await page.locator('.kpi').count()).toBe(5);
+    expect(await page.locator('.kpi').count()).toBe(3); // the simple overview: views, watch time, viewers
     expect(await tile(page, /^Views/).textContent()).toContain('1.6M');
     expect(await tile(page, /^Views/).textContent()).toContain('16.9% vs previous period');
     expect(await page.locator('.recharts-area-curve').count()).toBe(1);
-    expect(await page.locator('.bar-row').count()).toBeGreaterThanOrEqual(10);
+    expect(await page.locator('section[aria-label="Where viewers watch"] .bar-row').count()).toBeGreaterThanOrEqual(3);
+    expect(await page.locator('.headline').textContent()).toMatch(/^Your content got .* views in the last 28 days$/);
+    expect(await page.locator('.drawer').isVisible()).toBe(false); // the assistant is closed until asked for
+    expect(await page.getByText(/synthetic/i).count()).toBe(0);
     expect(await page.locator('section[aria-label="Top content"] tbody tr').count()).toBe(5);
     expect(await page.title()).toBe('Media Analytics');
     expect(problems).toEqual([]);
@@ -55,7 +63,7 @@ describe('dashboard', () => {
   });
 
   it('switches the chart metric from a KPI tile and keeps it in the URL', async () => {
-    const { page, ctx } = await open();
+    const { page, ctx } = await open('/?tab=revenue');
     await tile(page, /Ad revenue/).click();
     await settle(page);
     expect(await page.locator('section[aria-label="Ad revenue"] h2').textContent()).toBe('Ad revenue');
@@ -68,13 +76,17 @@ describe('dashboard', () => {
   it('click-to-filter: a bar filters every widget, other options stay visible, a chip undoes it', async () => {
     const { page, ctx } = await open();
     const before = await tile(page, /^Views/).textContent();
+    await page.getByRole('tab', { name: 'Audience' }).click();
+    await settle(page);
     await page.locator('section[aria-label="Country"] .bar-row', { hasText: 'United States' }).click();
     await settle(page);
     expect(page.url()).toContain('country=US');
     await page.getByText('Country: United States').waitFor();
-    expect(await tile(page, /^Views/).textContent()).toContain('794.6K');
     expect(await page.locator('section[aria-label="Country"] .bar-row').count()).toBe(4); // own filter excluded
     expect(await page.locator('section[aria-label="Country"] .bar-row[aria-pressed="true"]').count()).toBe(1);
+    await page.getByRole('tab', { name: 'Overview' }).click(); // the filter follows you to every tab
+    await settle(page);
+    expect(await tile(page, /^Views/).textContent()).toContain('794.6K');
 
     await page.getByRole('button', { name: /Remove Country filter United States/ }).click();
     await settle(page);
@@ -109,7 +121,7 @@ describe('dashboard', () => {
   });
 
   it('drills into a title from the table, by mouse and by keyboard', async () => {
-    const { page, ctx } = await open();
+    const { page, ctx } = await open('/?tab=content');
     await page.locator('tbody tr', { hasText: 'Media Title 475' }).click();
     await page.getByText('Title: Media Title 475').waitFor();
     expect(page.url()).toContain('title=Media+Title+475');
@@ -134,8 +146,8 @@ describe('dashboard', () => {
     await ctx.close();
   });
 
-  it('searches titles in the filter and applies one', async () => {
-    const { page, ctx } = await open();
+  it('searches titles in the full filter set (Advanced mode) and applies one', async () => {
+    const { page, ctx } = await open('/?adv=platform');
     await page.getByRole('button', { name: /^Title/ }).click();
     await page.getByLabel('Search Title').fill('9796');
     await page.getByRole('button', { name: 'Media Title 9796' }).click();
@@ -151,14 +163,57 @@ describe('dashboard', () => {
   });
 });
 
+describe('tabs and Advanced mode', () => {
+  it('switches sections and keeps them in the URL', async () => {
+    const { page, ctx, problems } = await open();
+    for (const [name, probe] of [['Content', 'section[aria-label="Series"]'], ['Audience', 'section[aria-label="Country"]'], ['Revenue', 'section[aria-label="Ad impressions"]']]) {
+      await page.getByRole('tab', { name, exact: true }).click();
+      await settle(page);
+      await page.locator(probe).waitFor();
+      expect(page.url()).toContain(`tab=${name.toLowerCase()}`);
+    }
+    expect(await page.locator('.kpi').count()).toBe(2); // impressions and revenue
+    expect(problems).toEqual([]);
+    await ctx.close();
+  });
+
+  it('"See more" opens a full report with chart and table, which filters, sorts and downloads', async () => {
+    const { page, ctx, problems } = await open();
+    await page.locator('section[aria-label="Where viewers watch"]').getByRole('button', { name: 'See more' }).click();
+    await settle(page);
+    await page.getByRole('heading', { name: 'Advanced mode' }).waitFor();
+    expect(page.url()).toContain('adv=platform');
+    expect(await page.locator('.recharts-bar-rectangle').count()).toBeGreaterThanOrEqual(2);
+    expect(await page.locator('.adv tbody tr').count()).toBeGreaterThanOrEqual(3); // total row + platforms
+    await page.getByRole('checkbox', { name: 'Ad revenue' }).check();
+    await settle(page);
+    await page.getByRole('columnheader', { name: /Ad revenue/ }).waitFor();
+    await page.getByLabel('Breakdown').selectOption('country');
+    await settle(page);
+    expect(page.url()).toContain('adv=country');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download CSV' }).click();
+    expect((await download).suggestedFilename()).toBe('country-report.csv');
+    await page.locator('.adv tbody tr').nth(1).getByRole('checkbox').check();
+    await page.getByText(/^Country: /).waitFor();
+    await page.getByRole('button', { name: '← Back' }).click();
+    await settle(page);
+    expect(await page.locator('.kpi').count()).toBe(3);
+    expect(page.url()).not.toContain('adv=');
+    expect(page.url()).toContain('country='); // the filter picked in Advanced mode carries over
+    expect(problems).toEqual([]);
+    await ctx.close();
+  });
+});
+
 describe('ask a question', () => {
-  it('answers with a figure and shows the SQL that ran', async () => {
+  it('answers with a figure and never shows the SQL', async () => {
     const before = stack.state.nlCalls.length;
     const { page, ctx, problems } = await open();
     await ask(page, 'How many views did we get in total?');
     expect(await page.locator('.hero-value').textContent()).toBe('7,431,668');
-    await page.getByText('Show the SQL that ran').click();
-    expect(await page.locator('pre.sql').textContent()).toContain('V_STREAM_EVENTS');
+    expect(await page.locator('pre, code').count()).toBe(0);
+    expect(await page.getByText(/SQL|V_STREAM_EVENTS/).count()).toBe(0);
     expect(stack.state.nlCalls.length).toBe(before + 1);
     expect(stack.state.nlCalls.at(-1)).toMatch(/LIMIT 1000$/);
     expect(problems).toEqual([]);
@@ -200,13 +255,14 @@ describe('ask a question', () => {
 
   it('has a help guide whose examples run on click', async () => {
     const { page, ctx } = await open();
+    await openAsk(page);
     await page.getByRole('button', { name: /What can I ask\?/ }).click();
     const dialog = page.getByRole('dialog', { name: 'What can I ask?' });
     expect(await dialog.textContent()).toContain('You don’t need to know the tables');
     await dialog.getByRole('button', { name: 'Daily views for the last 14 days.' }).click();
     await page.waitForSelector('.answer');
     expect(await page.locator('.answer h2').textContent()).toBe('Daily views for the last 14 days.');
-    expect(await page.getByRole('dialog').count()).toBe(0);
+    expect(await page.getByRole('dialog', { name: 'What can I ask?' }).count()).toBe(0);
     await ctx.close();
   });
 });
@@ -222,7 +278,7 @@ describe('resilience, layout and accessibility', () => {
     await page.getByRole('button', { name: 'Try again' }).click();
     await page.waitForSelector('.kpi');
     await settle(page);
-    expect(await page.locator('.kpi').count()).toBe(5);
+    expect(await page.locator('.kpi').count()).toBe(3);
     await ctx.close();
   });
 
@@ -234,7 +290,7 @@ describe('resilience, layout and accessibility', () => {
     const panel = page.locator('section[aria-label="Top content"]');
     await panel.getByText('Couldn’t load this data.').waitFor();
     expect(await panel.textContent()).toContain('abc-123');
-    expect(await page.locator('.kpi').count()).toBe(5); // the rest of the dashboard still works
+    expect(await page.locator('.kpi').count()).toBe(3); // the rest of the dashboard still works
     await page.unroute('**/api/top-titles*');
     await panel.getByRole('button', { name: 'Try again' }).click();
     await panel.locator('tbody tr').first().waitFor();
@@ -245,18 +301,25 @@ describe('resilience, layout and accessibility', () => {
     const { page, ctx } = await open('/', { viewport: { width: 390, height: 844 } });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
+    await openAsk(page);
     await page.getByRole('button', { name: /What can I ask\?/ }).click();
-    const box = await page.getByRole('dialog').boundingBox();
+    const box = await page.getByRole('dialog', { name: 'What can I ask?' }).boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(15); // keeps the page's 16px gutter
     expect(box.x + box.width).toBeLessThanOrEqual(390 - 15);
     await ctx.close();
   });
 
-  it('uses a dark theme when the OS asks for it', async () => {
-    const { page, ctx } = await open('/', { colorScheme: 'dark' });
-    const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    const [r, g, b] = bg.match(/\d+/g).map(Number);
-    expect((r + g + b) / 3).toBeLessThan(40);
+  const brightness = (page) => page.evaluate(() => {
+    const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
+    return (r + g + b) / 3;
+  });
+  it('is dark by default, switches to light, and remembers the choice', async () => {
+    const { page, ctx } = await open('/', { colorScheme: 'light' }); // dark regardless of the OS setting
+    expect(await brightness(page)).toBeLessThan(40);
+    await page.getByRole('button', { name: 'Switch to light theme' }).click();
+    expect(await brightness(page)).toBeGreaterThan(200);
+    await page.reload({ waitUntil: 'networkidle' });
+    expect(await brightness(page)).toBeGreaterThan(200);
     await ctx.close();
   });
 
@@ -271,7 +334,7 @@ describe('resilience, layout and accessibility', () => {
       }).length);
     expect(unnamed).toBe(0);
     await page.keyboard.press('Tab');
-    expect(await page.evaluate(() => document.activeElement?.id)).toBe('ask-input'); // first stop is the question box
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Switch to light theme'); // the assistant stays out of the way until opened
     await ctx.close();
   });
 });

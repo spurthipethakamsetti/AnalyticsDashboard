@@ -62,7 +62,7 @@ describe('AskPanel', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it('posts only the question and shows a single number as a hero figure with the SQL available', async () => {
+  it('posts only the question and shows a single number as a hero figure, never the SQL', async () => {
     const spy = respond(200, answer());
     render(<AskPanel />);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '  How many views?  ' } });
@@ -74,8 +74,9 @@ describe('AskPanel', () => {
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ question: 'How many views?' });
     expect(screen.getByText(/1 row · 1\.2s/)).toBeTruthy();
-    expect(screen.getByText(/Show the SQL that ran/)).toBeTruthy();
-    expect(screen.getByText(/SELECT COUNT\(\*\) AS views/).tagName).toBe('CODE');
+    expect(screen.queryByText(/SQL/)).toBeNull();
+    expect(screen.queryByText(/SELECT/)).toBeNull();
+    expect(document.querySelector('pre, code')).toBeNull();
   });
 
   it('shows ranked results as bars with a table view', async () => {

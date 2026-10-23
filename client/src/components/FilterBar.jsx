@@ -95,7 +95,8 @@ function SearchPicker({ spec, selected, onToggle }) {
   );
 }
 
-export function FilterBar({ state, actions, options, range }) {
+/** `simple` shows only the date range (and any active filter chips); the full set of filters lives in Advanced mode. */
+export function FilterBar({ state, actions, options, range, simple = false }) {
   const labelOf = (key, value) => {
     const spec = SELECTS.find((s) => s.key === key);
     return spec ? (options?.[spec.options] ?? []).find((o) => o.value === value)?.label ?? value : value;
@@ -106,10 +107,10 @@ export function FilterBar({ state, actions, options, range }) {
     <div>
       <div className="filters" role="group" aria-label="Filters">
         <DateRange key={`${range?.from}-${range?.to}`} state={state} actions={actions} range={range} bounds={options?.dateBounds} />
-        {SELECTS.map((s) => (
+        {!simple && SELECTS.map((s) => (
           <MultiSelect key={s.key} spec={s} options={options?.[s.options]} selected={state.lists[s.key]} onToggle={(v) => actions.toggle(s.key, v)} />
         ))}
-        {SEARCHES.map((s) => (
+        {!simple && SEARCHES.map((s) => (
           <SearchPicker key={s.key} spec={s} selected={state.lists[s.key]} onToggle={(v) => actions.toggle(s.key, v)} />
         ))}
         {activeFilterCount(state) > 0 && <button type="button" className="btn link" onClick={actions.clear}>Clear all</button>}

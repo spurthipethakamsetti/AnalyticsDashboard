@@ -1,6 +1,18 @@
 # Analytics_Dashboard
 React (Vite) -> Express -> Redis cache -> Snowflake, plus LLM text-to-SQL ("Ask"). See README.md and SECURITY.md.
 
+## Layout
+- `client/` React + Recharts, URL-synced filter state. `server/src/{config,db,cache,routes,middleware,semantic}`.
+- `semantic/*.json` (schema, metrics, examples) is what the LLM is told. Never put row data in it.
+- `db/*.sql`: run as admin in order 05 (optional mock data), 01 (view), 02 (role), 04 (service user); 03 and 06 verify.
+- `e2e/` hermetic harness (fake DB + fake model), browser and security suites, `npm run shot` screenshot tool.
+- npm workspaces (`server`, `client`); Node 20+. API `127.0.0.1:3001`, UI `localhost:5173`.
+  Redis: `docker compose up -d redis` (optional, the API fails open without it). Server loads `../.env` via `--env-file`.
+
+## Env variable names (values are in `.env`, never read it)
+`SNOWFLAKE_{ACCOUNT,USER,PRIVATE_KEY_PATH,WAREHOUSE,DATABASE,SCHEMA,ROLE}`, `LLM_{BASE_URL,MODEL,API_KEY,MAX_TOKENS,TIMEOUT_MS,TOKEN_PARAM}`,
+`PORT`, `HOST`, `REDIS_URL`, `CLIENT_ORIGIN`. Use a fast, non-"thinking" LLM model; thinking models take 20 s+.
+
 ## Rules
 - Never read or print `.env`; credentials come from env only. Check variable *names* with `cut -d= -f1`.
 - Dashboard SQL lives only in `server/src/db/queries.js`, with bind variables; identifiers come from allowlists in `metrics.js`.
@@ -13,6 +25,12 @@ React (Vite) -> Express -> Redis cache -> Snowflake, plus LLM text-to-SQL ("Ask"
 - `npm test` unit + integration (server and client). `npm run test:e2e` builds, then runs browser + security suites.
 - `npm run dev:server`, `npm run dev:client`. `npm run llm:check -w server` tries the configured model.
 - Before committing: scan the staged diff for secrets and abort on any match (see git history for the pattern used).
+
+## Resume state (update when it changes)
+- Branch `master` (PRs target `main`). Last commit: Ask help guide, e2e + security suites, hardening.
+- `docs/` (beginner-guide .pptx) is untracked; never commit `docs/~$*.pptx` (Office lock file).
+- Redesign done (uncommitted): tabs + Advanced mode (`adv=` in URL) + Ask drawer (no SQL shown) + dark default theme. Server API unchanged; `/api/ask` still returns `sql`, the client just doesn't show it.
+- Client entry: `client/src/App.jsx`; state/URL in `state/filters.js`; per-tab metrics in `lib/dims.js`.
 
 ## Gotchas
 - Run only one API process; a stale one silently keeps serving old code. `Get-NetTCPConnection -LocalPort 3001` shows the listener.

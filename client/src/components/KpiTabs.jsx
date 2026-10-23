@@ -19,10 +19,11 @@ function Delta({ pct, complete }) {
 }
 
 /** The five KPIs. Each tile is also a tab: selecting one switches the main chart's metric. */
-export function KpiTabs({ data, metric, onSelect, loading }) {
+export function KpiTabs({ data, metric, onSelect, loading, keys }) {
+  const shown = keys ? METRICS.filter((m) => keys.includes(m.key)) : METRICS;
   return (
-    <div className="kpis" role="tablist" aria-label="Metrics" aria-busy={loading}>
-      {METRICS.map((m) => {
+    <div className="kpis" role="tablist" aria-label="Metrics" aria-busy={loading} style={{ '--cols': shown.length }}>
+      {shown.map((m) => {
         const k = data?.kpis?.[m.key];
         return (
           <button

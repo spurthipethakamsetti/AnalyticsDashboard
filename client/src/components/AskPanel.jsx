@@ -12,7 +12,7 @@ const SUGGESTIONS = [
 ];
 const MAX_LENGTH = 500;
 
-/** Search-bar style question box. The model's SQL is validated and run server-side; the SQL is shown for transparency. */
+/** Question box shown in the Ask drawer. The model's SQL is validated and run server-side and is never shown to the user. */
 export function AskPanel() {
   const [question, setQuestion] = useState('');
   const [state, setState] = useState({ status: 'idle', result: null, error: null });
@@ -67,7 +67,7 @@ export function AskPanel() {
           <button key={s} type="button" className="chip-btn" disabled={status === 'loading'} onClick={() => { setQuestion(s); submit(s); }}>{s}</button>
         ))}
       </div>
-      <p className="hint">Answers cover all data and ignore the filters below. Questions are turned into a read-only query that is checked before it runs.</p>
+      <p className="hint">Answers cover all data and ignore the dashboard filters.</p>
 
       <div aria-live="polite">
         {status === 'loading' && <div className="skeleton" role="status" aria-label="Working on your question" />}
@@ -90,10 +90,6 @@ export function AskPanel() {
               </span>
             </header>
             <ResultView result={result} />
-            <details className="data-table">
-              <summary>Show the SQL that ran</summary>
-              <pre className="sql"><code>{result.sql}</code></pre>
-            </details>
           </div>
         )}
       </div>
