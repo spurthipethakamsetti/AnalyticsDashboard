@@ -3,16 +3,16 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "server",
-    "client"
+    "backend",
+    "frontend"
   ],
   "scripts": {
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run -c tests/vitest.config.js --passWithNoTests",
     "dev:server": "npm run dev -w server",
     "dev:client": "npm run dev -w client",
     "build": "npm run build -w client",
-    "shot": "node e2e/screenshot.mjs",
-    "test:e2e": "npm run build && vitest run -c vitest.e2e.config.js"
+    "shot": "node tests/e2e/screenshot.mjs",
+    "test:e2e": "npm run build && vitest run -c tests/vitest.e2e.config.js"
   },
   "devDependencies": {
     "playwright-core": "^1.64.1",

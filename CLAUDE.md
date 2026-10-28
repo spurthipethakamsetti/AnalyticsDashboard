@@ -1,13 +1,13 @@
 # Analytics_Dashboard
-React (Vite) -> Express -> Redis cache -> Snowflake, plus LLM text-to-SQL ("Ask"). See README.md and SECURITY.md.
+React (Vite) -> Express -> Redis cache -> Snowflake, plus LLM text-to-SQL ("Ask"). See README.md and docs/SECURITY.md.
 
 ## Layout
-- `client/` React + Recharts, URL-synced filter state. `server/src/{config,db,cache,routes,middleware,semantic}`.
-- `semantic/*.json` (schema, metrics, examples) is what the LLM is told. Never put row data in it.
-- `db/*.sql`: run as admin in order 05 (optional mock data), 01 (view), 02 (role), 04 (service user); 03 and 06 verify.
-- `e2e/` hermetic harness (fake DB + fake model), browser and security suites, `npm run shot` screenshot tool.
-- npm workspaces (`server`, `client`); Node 20+. API `127.0.0.1:3001`, UI `localhost:5173`.
-  Redis: `docker compose up -d redis` (optional, the API fails open without it). Server loads `../.env` via `--env-file`.
+- `frontend/{components,helpers}` React + Recharts, URL-synced filter state. `backend/{routes,data,ask,middleware,scripts}`. `tests/{backend,frontend,e2e}`. Each folder has a README.md saying what it holds.
+- `backend/ask/*.json` (schema, metrics, examples) is what the LLM is told. Never put row data in it.
+- `database-setup/*.sql`: run as admin in order 05 (optional mock data), 01 (view), 02 (role), 04 (service user); 03 and 06 verify.
+- `tests/e2e/` hermetic harness (fake DB + fake model), browser and security suites, `npm run shot` screenshot tool.
+- npm workspaces (`backend`, `frontend` folders; package names stay `server`, `client` for `-w`); Node 20+. API `127.0.0.1:3001`, UI `localhost:5173`.
+  Redis: `docker compose -f backend/docker-compose.yml up -d redis` (optional, the API fails open without it). Server loads `../.env` via `--env-file`.
 
 ## Env variable names (values are in `.env`, never read it)
 `SNOWFLAKE_{ACCOUNT,USER,PRIVATE_KEY_PATH,WAREHOUSE,DATABASE,SCHEMA,ROLE}`, `LLM_{BASE_URL,MODEL,API_KEY,MAX_TOKENS,TIMEOUT_MS,TOKEN_PARAM}`,
@@ -15,8 +15,8 @@ React (Vite) -> Express -> Redis cache -> Snowflake, plus LLM text-to-SQL ("Ask"
 
 ## Rules
 - Never read or print `.env`; credentials come from env only. Check variable *names* with `cut -d= -f1`.
-- Dashboard SQL lives only in `server/src/db/queries.js`, with bind variables; identifiers come from allowlists in `metrics.js`.
-- NL-generated SQL runs only via `server/src/semantic/askService.js`, after `sqlValidator.js`. Never relax the validator without adding tests.
+- Dashboard SQL lives only in `backend/data/queries.js`, with bind variables; identifiers come from allowlists in `metrics.js`.
+- NL-generated SQL runs only via `backend/ask/askService.js`, after `sqlValidator.js`. Never relax the validator without adding tests.
 - The app connects as `DASH_APP_SVC` (role `DASH_NL_RO`, SELECT on `V_STREAM_EVENTS` only). Do not give it more.
 - The API and Redis bind to loopback. Keep it that way unless authentication is added.
 - The Snowflake data is disposable mock data; editing it is allowed, backups are not needed.
@@ -30,7 +30,8 @@ React (Vite) -> Express -> Redis cache -> Snowflake, plus LLM text-to-SQL ("Ask"
 - Branch `master` (PRs target `main`). Last commit: Ask help guide, e2e + security suites, hardening.
 - `docs/` (beginner-guide .pptx) is untracked; never commit `docs/~$*.pptx` (Office lock file).
 - Redesign done (uncommitted): tabs + Advanced mode (`adv=` in URL) + Ask drawer (no SQL shown) + dark default theme. Server API unchanged; `/api/ask` still returns `sql`, the client just doesn't show it.
-- Client entry: `client/src/App.jsx`; state/URL in `state/filters.js`; per-tab metrics in `lib/dims.js`.
+- Client entry: `frontend/App.jsx`; state/URL in `frontend/helpers/filters.js`; per-tab metrics in `frontend/helpers/dims.js`.
+- File structure simplified (branch `worktree-restructure`; original saved on branch `backup-before-restructure`). Behavior unchanged.
 
 ## Gotchas
 - Run only one API process; a stale one silently keeps serving old code. `Get-NetTCPConnection -LocalPort 3001` shows the listener.

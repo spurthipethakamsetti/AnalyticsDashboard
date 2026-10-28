@@ -1,6 +1,6 @@
 ---
 name: analytics-dashboard
-description: Use when changing, debugging, testing or running the Analytics_Dashboard project (React/Vite client, Express API, Redis cache, Snowflake, LLM "Ask" text-to-SQL). Triggers - adding a metric, dimension, filter, endpoint or tab; editing queries.js, sqlValidator.js, askService.js, styles.css or semantic/*.json; stale or wrong data after a query change; Ask returns LLM_UNAVAILABLE or is slow; snowflake down in /api/health; jsdom/vitest failures; before committing.
+description: Use when changing, debugging, testing or running the Analytics_Dashboard project (React/Vite client, Express API, Redis cache, Snowflake, LLM "Ask" text-to-SQL). Triggers - adding a metric, dimension, filter, endpoint or tab; editing queries.js, sqlValidator.js, askService.js, styles.css or backend/ask/*.json; stale or wrong data after a query change; Ask returns LLM_UNAVAILABLE or is slow; snowflake down in /api/health; jsdom/vitest failures; before committing.
 ---
 
 # Analytics Dashboard
@@ -8,69 +8,69 @@ description: Use when changing, debugging, testing or running the Analytics_Dash
 A YouTube Studio style dashboard on top of fake streaming data in Snowflake. It also has an "Ask" box where you type a question and an LLM writes the SQL.
 
 Flow: React client -> Express API -> Redis cache (optional) -> Snowflake view `V_STREAM_EVENTS`.
-Ask flow: `semantic/*.json` -> LLM -> `sqlValidator.js` -> run as a read-only user.
+Ask flow: `backend/ask/*.json` -> LLM -> `sqlValidator.js` -> run as a read-only user.
 
 The main idea: never trust user input or LLM output. Only allowlists, bind variables and the validator protect the database.
 
 ## Rules that must not break
 
-- All dashboard SQL goes in `server/src/db/queries.js` and uses bind variables. Column names, metrics, dimensions and grains come from the allowlists in `server/src/db/metrics.js`. User input only picks a key from those maps. It never goes into the SQL text.
-- SQL written by the LLM runs only through `server/src/semantic/askService.js`, after `sqlValidator.js` checks it. If you loosen the validator, add tests for it in `server/test/security/sqlValidator.test.js`.
+- All dashboard SQL goes in `backend/data/queries.js` and uses bind variables. Column names, metrics, dimensions and grains come from the allowlists in `backend/data/metrics.js`. User input only picks a key from those maps. It never goes into the SQL text.
+- SQL written by the LLM runs only through `backend/ask/askService.js`, after `sqlValidator.js` checks it. If you loosen the validator, add tests for it in `tests/backend/sqlValidator.test.js`.
 - The app logs in as `DASH_APP_SVC` (role `DASH_NL_RO`), which can only SELECT from `V_STREAM_EVENTS`. Don't give it more.
 - The API and Redis listen on `127.0.0.1` only. There is no login, so don't change this.
-- `semantic/*.json` is what the LLM reads. Put schema, metric definitions and examples there, never real rows.
+- `backend/ask/*.json` is what the LLM reads. Put schema, metric definitions and examples there, never real rows.
 - Don't open or print `.env`. To check variable names, use `cut -d= -f1 .env`.
 - The Snowflake data is mock data. Editing it is fine and it doesn't need a backup.
 
 ## Where things are
 
-- Allowlists (metrics, dimensions, grains, filters): `server/src/db/metrics.js`
-- SQL and WHERE building: `server/src/db/queries.js`, `where.js`
-- Query param checks: `server/src/validation/params.js`
-- Routes: `server/src/routes/` (`dashboard.js`, `ask.js`, `health.js`)
-- Cache keys and `CACHE_VERSION`: `server/src/cache/cacheKeys.js`
-- Ask code: `server/src/semantic/` (`promptBuilder`, `llmClient`, `sqlValidator`, `askService`)
-- Client entry: `client/src/App.jsx`
-- Filter state and URL: `client/src/state/filters.js`
-- Tabs, breakdown list, metrics per tab: `client/src/lib/dims.js`
-- Colors and theme: `client/src/styles.css`
-- DB scripts: `db/*.sql`. Run as admin in this order: 05 (optional mock data), 01 (view), 02 (role), 04 (service user). 03 and 06 are checks.
+- Allowlists (metrics, dimensions, grains, filters): `backend/data/metrics.js`
+- SQL and WHERE building: `backend/data/queries.js`, `where.js`
+- Query param checks: `backend/middleware/params.js`
+- Routes: `backend/routes/` (`dashboard.js`, `ask.js`, `health.js`)
+- Cache keys and `CACHE_VERSION`: `backend/data/cacheKeys.js`
+- Ask code: `backend/ask/` (`promptBuilder`, `llmClient`, `sqlValidator`, `askService`)
+- Client entry: `frontend/App.jsx`
+- Filter state and URL: `frontend/helpers/filters.js`
+- Tabs, breakdown list, metrics per tab: `frontend/helpers/dims.js`
+- Colors and theme: `frontend/styles.css`
+- DB scripts: `database-setup/*.sql`. Run as admin in this order: 05 (optional mock data), 01 (view), 02 (role), 04 (service user). 03 and 06 are checks.
 
 ## Commands
 
 - `npm run dev:server` (API on 127.0.0.1:3001) and `npm run dev:client` (UI on localhost:5173)
-- `docker compose up -d redis` is optional. The API still works without Redis, just uncached.
+- `docker compose -f backend/docker-compose.yml up -d redis` is optional. The API still works without Redis, just uncached.
 - `npm test` runs unit and integration tests for server and client.
 - `npm run test:e2e` builds the client, then runs the browser and security tests. They use a fake DB and a fake model, so they need no credentials.
 - `npm run llm:check -w server` tries the real model (no database).
 - `npm run cache:flush -w server` clears Redis.
-- `npm run shot -- <url> e2e/shots/x.png [--dark] [--width=390] [--ask="..."]` takes a screenshot.
+- `npm run shot -- <url> tests/e2e/shots/x.png [--dark] [--width=390] [--ask="..."]` takes a screenshot.
 
 ## Common changes
 
 **New metric**
 1. Add it to `METRICS` in `metrics.js` (`agg` and `cond`).
-2. Add it to `TAB_METRICS` and the `headline` text in `client/src/lib/dims.js`.
-3. Add it to `METRIC_KEYS` in `state/filters.js` (the URL ignores metrics not in that list).
-4. Describe it in `semantic/metrics.json` with synonyms, so Ask knows the words people use.
-5. Add a test in `server/test/unit/queryBuilding.test.js`.
+2. Add it to `TAB_METRICS` and the `headline` text in `frontend/helpers/dims.js`.
+3. Add it to `METRIC_KEYS` in `frontend/helpers/filters.js` (the URL ignores metrics not in that list).
+4. Describe it in `backend/ask/metrics.json` with synonyms, so Ask knows the words people use.
+5. Add a test in `tests/backend/queryBuilding.test.js`.
 
 **New dimension or filter**
 1. Add it to `DIMENSIONS` or `LIST_FILTERS` in `metrics.js`.
-2. Update `validation/params.js`.
-3. Add it to `DIMS` in `dims.js`, and to `LIST_KEYS` / `ADV_KEYS` in `state/filters.js`.
-4. Make sure the column is in the view (`db/01_views.sql`) and in `semantic/schema.json`.
+2. Update `backend/middleware/params.js`.
+3. Add it to `DIMS` in `dims.js`, and to `LIST_KEYS` / `ADV_KEYS` in `frontend/helpers/filters.js`.
+4. Make sure the column is in the view (`database-setup/01_views.sql`) and in `backend/ask/schema.json`.
 
-**New endpoint**: add the route in `routes/dashboard.js`, the SQL in `queries.js`, a cache time, a call in `client/src/api/client.js`, and an integration test in `server/test/integration/`.
+**New endpoint**: add the route in `routes/dashboard.js`, the SQL in `queries.js`, a cache time, a call in `frontend/helpers/client.js`, and an integration test in `tests/backend/`.
 
-**Change what Ask knows**: edit `semantic/*.json`, then run `llm:check` and `npm test`. If a question keeps failing, add it to `examples.json`.
+**Change what Ask knows**: edit `backend/ask/*.json`, then run `llm:check` and `npm test`. If a question keeps failing, add it to `examples.json`.
 
 ## UI rules
 
-- Reuse what exists. Before making a new component, check `client/src/components/` (`Panel`, `Popover`, `Tabs`, `KpiTabs`...).
+- Reuse what exists. Before making a new component, check `frontend/components/` (`Panel`, `Popover`, `Tabs`, `KpiTabs`...).
 - Use the CSS variables in `styles.css` (`--surface`, `--text`, `--series-1`, `--border`, ...). Don't hard-code colors in components. Both the dark and light theme define every variable, so a new variable needs both.
 - Dark is the default theme. After a visual change, look at both dark and light, and at a narrow width (`--width=390` in the screenshot tool).
-- The URL holds the whole view (range, metric, tab, filters, `adv=`). If you add new view state, put it in `state/filters.js` so reload and sharing still work.
+- The URL holds the whole view (range, metric, tab, filters, `adv=`). If you add new view state, put it in `frontend/helpers/filters.js` so reload and sharing still work.
 - Ask lives in the drawer and never shows the SQL. `/api/ask` still returns `sql` on purpose, the client just doesn't display it.
 
 ## Things that bit me before
@@ -98,4 +98,4 @@ The main idea: never trust user input or LLM output. Only allowlists, bind varia
 - Run LLM output anywhere except `askService.js`.
 - Open `.env`.
 - Bind the API or Redis to `0.0.0.0`.
-- Put row data in a prompt or in `semantic/*.json`.
+- Put row data in a prompt or in `backend/ask/*.json`.

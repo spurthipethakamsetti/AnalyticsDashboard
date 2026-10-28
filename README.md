@@ -14,26 +14,26 @@ Browser (React + Recharts)  ──►  Express API  ──►  Redis (response c
 
 | Layer | Tech | Where |
 |---|---|---|
-| UI | React 18, Vite, Recharts | `client/` |
-| API | Node 20+, Express 5 | `server/src/` |
-| Cache | Redis 7 (fails open) | `server/src/cache/` |
-| Data | Snowflake: tables, one curated view, a SELECT-only role | `db/` |
-| Natural language | OpenAI-compatible chat API + a strict SQL validator | `server/src/semantic/`, `semantic/` |
+| UI | React 18, Vite, Recharts | `frontend/` |
+| API | Node 20+, Express 5 | `backend/` |
+| Cache | Redis 7 (fails open) | `backend/data/` |
+| Data | Snowflake: tables, one curated view, a SELECT-only role | `database-setup/` |
+| Natural language | OpenAI-compatible chat API + a strict SQL validator | `backend/ask/` |
 
 ## Quick start
 
 **Prerequisites:** Node 20+, Docker (for Redis), a Snowflake account, and optionally an LLM API key (for "Ask").
 
 1. **Snowflake.** The dashboard reads `ANALYTICS_DB.PUBLIC` tables `FACT_STREAM_CONSUMPTION`, `DIM_MEDIA`, `DIM_SERIES`.
-   Run the scripts in `db/` in order as an admin: `05_rebuild_fact.sql` (optional: regenerates realistic mock data),
+   Run the scripts in `database-setup/` in order as an admin: `05_rebuild_fact.sql` (optional: regenerates realistic mock data),
    `01_views.sql` (curated view), `02_readonly_role.sql`, then `04_service_user.sql` (key-pair service user).
    `03_verify.sql` and `06_validate_rebuild.sql` check the results.
-2. **Key pair** for the service user: generate with `openssl` (see comments in `db/04_service_user.sql`); keep the private key outside the repo.
+2. **Key pair** for the service user: generate with `openssl` (see comments in `database-setup/04_service_user.sql`); keep the private key outside the repo.
 3. **Configure:** `cp .env.example .env` and fill it in (account, service user, key path; optionally `LLM_*`). Never commit `.env`.
 4. **Install and run:**
    ```
    npm install
-   docker compose up -d redis     # optional: the API works uncached without it
+   docker compose -f backend/docker-compose.yml up -d redis     # optional: the API works uncached without it
    npm run dev:server             # API  http://127.0.0.1:3001
    npm run dev:client             # UI   http://localhost:5173
    ```
@@ -52,7 +52,7 @@ Browser (React + Recharts)  ──►  Express API  ──►  Redis (response c
 | `npm test` | ~290 unit and integration tests: server logic, SQL validator attack corpus, cache, API contracts, React components |
 | `npm run test:e2e` | 55 browser and HTTP tests: real Chrome + real server code with a fake database and model (hermetic, free, deterministic) |
 | `npm run llm:check -w server` | Live: asks your configured model a few questions and shows what the validator would allow (no database) |
-| `npm run shot -- <url> e2e/shots/x.png [--dark] [--width=390] [--ask="..."]` | Screenshot helper for visual review |
+| `npm run shot -- <url> tests/e2e/shots/x.png [--dark] [--width=390] [--ask="..."]` | Screenshot helper for visual review |
 
 ## API
 All read-only, backed by `V_STREAM_EVENTS`. Common filters: `from`, `to` (YYYY-MM-DD; default last 14 days of data) and comma-separated
@@ -73,8 +73,8 @@ Metrics: `views | minutes | viewers | impressions | revenue`.
 Errors always look like `{ "error": { "code", "message", "requestId" } }`; internals are never returned.
 
 ### Natural-language questions
-Prompt (built from `semantic/*.json`: schema, metric definitions, examples; never row data) → model → SQL extracted →
-**validated** (`server/src/semantic/sqlValidator.js`: one `SELECT`, only `V_STREAM_EVENTS`, allowlisted functions, no comments,
+Prompt (built from `backend/ask/*.json`: schema, metric definitions, examples; never row data) → model → SQL extracted →
+**validated** (`backend/ask/sqlValidator.js`: one `SELECT`, only `V_STREAM_EVENTS`, allowlisted functions, no comments,
 `LIMIT ≤ 1000` forced) → executed as the SELECT-only service user with a 20 s timeout. One automatic correction retry.
 Rate limited to 10 per minute per client. No endpoint accepts raw SQL.
 
@@ -84,19 +84,24 @@ Pick a **fast, non-"thinking" model** (e.g. `gemini-flash-lite-latest`): thinkin
 ### Caching
 Responses are cached by route + normalised parameters (`ad:v1:<route>:<hash>`): filters 1 h, top titles and search 10 min, the rest 5 min.
 `X-Cache` is `HIT`, `MISS` or `BYPASS`. If Redis is down the API keeps working uncached (a breaker retries after 30 s).
-Clear with `npm run cache:flush -w server`; bump `CACHE_VERSION` in `server/src/cache/cacheKeys.js` after changing queries.
+Clear with `npm run cache:flush -w server`; bump `CACHE_VERSION` in `backend/data/cacheKeys.js` after changing queries.
 
 ## Project layout
 ```
-client/            React app (components, hooks, URL-synced filter state) and its tests
-server/src/        config, db (Snowflake client, queries), cache, routes, middleware, semantic (LLM + validator)
-semantic/          schema.json, metrics.json, examples.json: what the model is told
-db/                SQL: view, roles, service user, data rebuild and validation
-e2e/               hermetic full-stack harness, browser and security suites, screenshot tool
+backend/           the API server (Express)
+  routes/            the URLs the API answers (dashboard, ask, health)
+  data/              Snowflake queries, allowed metrics, Redis cache
+  ask/               the Ask feature: LLM client, SQL validator, and the .json files the model is told
+  middleware/        rate limit, error handling, input validation
+  scripts/           small tools: flush the cache, check the LLM
+frontend/          the website (React): components/ for the screen, helpers/ for API calls and filter state
+database-setup/    SQL to run once in Snowflake, in numbered order
+tests/             backend/, frontend/ and e2e/ (full-stack browser and security tests, screenshot tool)
+docs/              SECURITY.md and the beginner guide
 ```
 
 ## Security
-See [SECURITY.md](SECURITY.md) for the threat model, controls, the review results and known limitations.
+See [SECURITY.md](docs/SECURITY.md) for the threat model, controls, the review results and known limitations.
 The short version: the app is **local-only with no login** (it binds to 127.0.0.1); the database user can only `SELECT` from
 one view; model output is untrusted and validated before execution.
 
