@@ -8,6 +8,10 @@ import {
   getTimeseries,
   getBreakdown,
   getTopTitles,
+  getTrending,
+  getAudience,
+  getSubscriberSeries,
+  getTopTitlesByNewSubscribers,
   searchValues,
   resolveRange,
 } from '../data/queries.js';
@@ -55,6 +59,29 @@ export function dashboardRouter({ db, cache }) {
     const { metric, limit, ...filters } = parseQuery('topTitles', req.query);
     const f = await resolveRange(qdb, filters);
     await respond(res, 'top-titles', TTL.topTitles, { ...f, metric, limit }, () => getTopTitles(qdb, f, { metric, limit }));
+  });
+
+  router.get('/trending', async (req, res) => {
+    const { metric, limit, ...filters } = parseQuery('trending', req.query);
+    const f = await resolveRange(qdb, filters);
+    await respond(res, 'trending', TTL.topTitles, { ...f, metric, limit }, () => getTrending(qdb, f, { metric, limit }));
+  });
+
+  router.get('/audience', async (req, res) => {
+    const f = await resolveRange(qdb, parseQuery('audience', req.query));
+    await respond(res, 'audience', TTL.audience, f, () => getAudience(qdb, f));
+  });
+
+  router.get('/audience/series', async (req, res) => {
+    const { kind, grain, ...filters } = parseQuery('audienceSeries', req.query);
+    const f = await resolveRange(qdb, filters);
+    await respond(res, 'audience-series', TTL.audience, { ...f, kind, grain }, () => getSubscriberSeries(qdb, f, { kind, grain }));
+  });
+
+  router.get('/audience/titles', async (req, res) => {
+    const { limit, ...filters } = parseQuery('audienceTitles', req.query);
+    const f = await resolveRange(qdb, filters);
+    await respond(res, 'audience-titles', TTL.audience, { ...f, limit }, () => getTopTitlesByNewSubscribers(qdb, f, { limit }));
   });
 
   for (const kind of ['titles', 'series']) {

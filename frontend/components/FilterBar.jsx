@@ -10,6 +10,8 @@ const SELECTS = [
   { key: 'mediaType', label: 'Media type', options: 'mediaTypes' },
   { key: 'streamingType', label: 'Live / VOD', options: 'streamingTypes' },
   { key: 'accessType', label: 'Plan', options: 'accessTypes' },
+  { key: 'genre', label: 'Genre', options: 'genres' },
+  { key: 'network', label: 'Network', options: 'networks' },
 ];
 const SEARCHES = [
   { key: 'title', label: 'Title', endpoint: '/api/search/titles' },

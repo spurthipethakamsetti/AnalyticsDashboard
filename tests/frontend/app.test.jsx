@@ -18,8 +18,14 @@ const RESPONSES = {
     mediaTypes: [],
     streamingTypes: [],
     accessTypes: [],
+    genres: [],
+    networks: [],
   },
-  '/api/kpis': { previousComplete: true, kpis: { views: kpi(1_000_000), minutes: kpi(600_000), viewers: kpi(400_000), impressions: kpi(5_000_000), revenue: kpi(80_000) } },
+  '/api/kpis': { previousComplete: true, kpis: { views: kpi(1_000_000), minutes: kpi(600_000), viewers: kpi(400_000), impressions: kpi(5_000_000), revenue: kpi(80_000), completion: kpi(70) } },
+  '/api/trending': { items: [{ id: 'SER1', title: 'Show One', kind: 'Series', genre: 'Drama', thumbnail: '/posters/SER1.svg', views: 50 }] },
+  '/api/audience': { previousComplete: true, subscribers: { total: 5000, new: 300, cancelled: 100, net: 200, previousNet: 100, growthPct: 4.2, netChangePct: 100 } },
+  '/api/audience/series': { kind: 'overall', points: [{ date: '2026-10-16', value: 3 }, { date: '2026-10-17', value: -1 }] },
+  '/api/audience/titles': { items: [{ id: 'SER1', title: 'Show One', kind: 'Series', genre: 'Drama', thumbnail: '/posters/SER1.svg', newSubscribers: 40 }] },
   '/api/timeseries': {
     points: [{ date: '2026-10-16', value: 5 }, { date: '2026-10-17', value: 9 }],
     previous: [{ date: '2026-10-15', value: 4 }, { date: '2026-10-16', value: 6 }],
@@ -31,7 +37,7 @@ const RESPONSES = {
       country: [{ key: 'US', label: 'United States', value: 600 }, { key: 'IN', label: 'India', value: 400 }],
     }[qs.get('by')] ?? [{ key: 'x', label: `Other ${qs.get('by')}`, value: 1 }],
   }),
-  '/api/top-titles': { items: [{ mediaId: 'M1', title: 'Title One', mediaType: 'Clip', views: 10, minutes: 60, viewers: 9, impressions: 3, revenue: 1 }] },
+  '/api/top-titles': { items: [{ mediaId: 'M1', title: 'Title One', mediaType: 'Clip', genre: 'Drama', network: 'N', thumbnail: '/posters/M1.svg', published: '2026-10-01', views: 10, minutes: 60, viewers: 9, impressions: 3, revenue: 1, completion: 66 }] },
   '/api/search/titles': { items: [] },
   '/api/search/series': { items: [] },
 };
@@ -57,19 +63,22 @@ describe('App: Overview', () => {
     render(<App />);
     expect(await screen.findByText('1M')).toBeTruthy();
     await screen.findByRole('button', { name: /Mobile/ });
-    await screen.findByText('Title One');
+    await screen.findByText('Show One'); // the poster rail
     const kpiUrl = urls().find((u) => u.startsWith('/api/kpis'));
     expect(kpiUrl).toContain('from=2026-09-20');
     expect(kpiUrl).toContain('to=2026-10-17');
     expect(screen.getByText(/Data: Apr 21 – Oct 17, 2026/)).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Your content got 1,000,000 views in the last 28 days' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'All content' })).toBeTruthy();
+    expect(urls().some((u) => u.startsWith('/api/audience') && u.includes('from=2026-09-20'))).toBe(true);
   });
 
-  it('shows only the three basic KPIs, no extra filters, no SQL and no "synthetic" label', async () => {
+  it('shows a card per metric including net subscribers, no extra filters, no SQL and no "synthetic" label', async () => {
     render(<App />);
     await screen.findByText('1M');
     const names = screen.getAllByRole('tab').map((t) => t.textContent);
-    expect(names.some((n) => /Ad revenue/.test(n))).toBe(false);
+    expect(names.some((n) => /Net subscribers/.test(n))).toBe(true);
+    expect(names.some((n) => /Ad revenue/.test(n))).toBe(true);
+    expect(names.some((n) => /Completion/.test(n))).toBe(true);
     expect(screen.queryByRole('button', { name: /^Country/ })).toBeNull();
     expect(screen.queryByText(/synthetic/i)).toBeNull();
     expect(screen.queryByText(/SQL/)).toBeNull();
@@ -90,7 +99,7 @@ describe('App: Overview', () => {
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: /Mobile/ }));
     await waitFor(() => expect(urls().some((u) => u.startsWith('/api/kpis') && u.includes('platform=Mobile'))).toBe(true));
-    expect(urls().some((u) => u.startsWith('/api/top-titles') && u.includes('platform=Mobile'))).toBe(true);
+    expect(urls().some((u) => u.startsWith('/api/trending') && u.includes('platform=Mobile'))).toBe(true);
     expect(urls().some((u) => u.startsWith('/api/timeseries') && u.includes('platform=Mobile'))).toBe(true);
     expect(screen.getByText(/Platform: Mobile/)).toBeTruthy();
     expect(window.location.search).toBe('?platform=Mobile');
@@ -136,11 +145,16 @@ describe('App: tabs', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Audience' }));
     expect(await screen.findByRole('button', { name: /United States/ })).toBeTruthy();
     expect(window.location.search).toBe('?tab=audience');
+    expect(await screen.findByText('5,000')).toBeTruthy(); // subscribers total
+    await waitFor(() => expect(urls().some((u) => u.startsWith('/api/audience/series') && u.includes('kind=overall'))).toBe(true));
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Revenue' }));
-    expect(await screen.findByRole('tab', { name: /Ad revenue/ })).toBeTruthy();
-    expect(screen.queryByRole('tab', { name: /Unique viewers/ })).toBeNull();
-    await waitFor(() => expect(urls().some((u) => u.startsWith('/api/timeseries') && u.includes('metric=impressions'))).toBe(true)); // views is not a revenue metric
+    fireEvent.click(screen.getByRole('button', { name: 'New' }));
+    await waitFor(() => expect(urls().some((u) => u.startsWith('/api/audience/series') && u.includes('kind=new'))).toBe(true));
+    expect(window.location.search).toContain('growth=new');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Content' }));
+    expect(await screen.findByText('Title One')).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Revenue' })).toBeNull(); // no Revenue tab any more
   });
 
   it('opens on the tab named in the URL', async () => {
@@ -148,7 +162,9 @@ describe('App: tabs', () => {
     render(<App />);
     expect(await screen.findByText('Title One')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Content' }).getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Views' })).toBeTruthy(); // metric picker
+    expect(screen.getByRole('button', { name: 'Latest' })).toBeTruthy(); // sort pills
+    fireEvent.click(screen.getByRole('button', { name: 'Latest' }));
+    await waitFor(() => expect(urls().some((u) => u.startsWith('/api/top-titles') && u.includes('metric=latest'))).toBe(true));
   });
 });
 

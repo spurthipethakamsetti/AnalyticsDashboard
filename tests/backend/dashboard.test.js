@@ -91,10 +91,100 @@ describe('GET /api/breakdown and /api/top-titles', () => {
   });
 
   it('returns all metrics per title', async () => {
-    const db = makeDb(() => [{ MEDIA_ID: 'M1', MEDIA_TITLE: 'T', MEDIA_TYPE: 'Movie', VIEWS: 3, MINUTES: 9, VIEWERS: 2, IMPRESSIONS: 1, REVENUE: '4.5' }]);
+    const db = makeDb(() => [{ MEDIA_ID: 'M1', MEDIA_TITLE: 'T', MEDIA_TYPE: 'Movie', GENRE: 'Drama', NETWORK_NAME: 'Net', THUMBNAIL: '/posters/M1.svg', PUBLISHED: '2026-08-01', VIEWS: 3, MINUTES: 9, VIEWERS: 2, IMPRESSIONS: 1, REVENUE: '4.5', COMPLETION: '71.5' }]);
     const res = await get(db, '/api/top-titles?limit=5');
-    expect(res.body.items[0]).toEqual({ mediaId: 'M1', title: 'T', mediaType: 'Movie', views: 3, minutes: 9, viewers: 2, impressions: 1, revenue: 4.5 });
-    expect(db.calls.at(-1).sql).toMatch(/GROUP BY MEDIA_ID, MEDIA_TITLE, MEDIA_TYPE ORDER BY/);
+    expect(res.body.items[0]).toMatchObject({ mediaId: 'M1', title: 'T', mediaType: 'Movie', genre: 'Drama', network: 'Net', thumbnail: '/posters/M1.svg', published: '2026-08-01', views: 3, minutes: 9, viewers: 2, impressions: 1, revenue: 4.5, completion: 71.5 });
+    expect(db.calls.at(-1).sql).toMatch(/GROUP BY MEDIA_ID, MEDIA_TITLE, MEDIA_TYPE, GENRE, NETWORK_NAME, THUMBNAIL, PUBLISHED_DATE ORDER BY VIEWS DESC/);
+  });
+
+  it('sorts by newest first and by completion', async () => {
+    const db = makeDb();
+    await get(db, '/api/top-titles?metric=latest');
+    expect(db.calls.at(-1).sql).toMatch(/ORDER BY PUBLISHED_DATE DESC/);
+    await get(db, '/api/top-titles?metric=completion');
+    expect(db.calls.at(-1).sql).toMatch(/ORDER BY COMPLETION DESC/);
+  });
+
+  it('rejects a sort that is not on the list, before touching the database', async () => {
+    const db = makeDb();
+    const res = await get(db, '/api/top-titles?metric=1;DROP');
+    expect(res.status).toBe(400);
+    expect(db.calls).toHaveLength(0);
+  });
+});
+
+describe('GET /api/trending', () => {
+  it('groups series, movies and live channels into one poster each', async () => {
+    const db = makeDb(() => [{ SHOW_ID: 'SER1', SHOW_TITLE: 'The Last Signal', KIND: 'Series', GENRE: 'Sci-Fi', THUMBNAIL: '/posters/SER1.svg', VIEWS: 9, MINUTES: 1, VIEWERS: 4, IMPRESSIONS: 0, REVENUE: '2', COMPLETION: '80' }]);
+    const res = await get(db, '/api/trending?metric=views&limit=3');
+    expect(res.status).toBe(200);
+    expect(res.body.items[0]).toMatchObject({ id: 'SER1', title: 'The Last Signal', kind: 'Series', thumbnail: '/posters/SER1.svg', views: 9, completion: 80 });
+    expect(db.calls.at(-1).sql).toMatch(/COALESCE\(SERIES_ID, MEDIA_ID\)/);
+    expect(db.calls.at(-1).sql).toMatch(/LIMIT 3$/);
+  });
+
+  it('rejects an unknown metric', async () => {
+    expect((await get(makeDb(), '/api/trending?metric=nope')).status).toBe(400);
+  });
+});
+
+describe('GET /api/audience', () => {
+  const row = { NEW_CUR: 30, CAN_CUR: 10, NEW_PREV: 10, CAN_PREV: 10, ACTIVE_END: 110, ACTIVE_START: 100 };
+
+  it('returns subscribers, net change and growth', async () => {
+    const db = makeDb(() => [row]);
+    const res = await get(db, '/api/audience?from=2026-10-01&to=2026-10-07');
+    expect(res.status).toBe(200);
+    expect(res.body.subscribers).toEqual({ total: 110, new: 30, cancelled: 10, net: 20, previousNet: 0, growthPct: 10, netChangePct: null });
+    expect(res.body.previousComplete).toBe(true);
+  });
+
+  it('has no growth when nobody was subscribed at the start', async () => {
+    const db = makeDb(() => [{ ...row, ACTIVE_START: 0 }]);
+    const res = await get(db, '/api/audience?from=2026-10-01&to=2026-10-07');
+    expect(res.body.subscribers.growthPct).toBeNull();
+  });
+
+  it('gives no net comparison when the previous period starts before the data', async () => {
+    const db = makeDb(() => [row]);
+    const res = await get(db, '/api/audience?from=2026-09-20&to=2026-10-15');
+    expect(res.body.previousComplete).toBe(false);
+    expect(res.body.subscribers.netChangePct).toBeNull();
+  });
+});
+
+describe('GET /api/audience/series', () => {
+  it('overall is new minus cancelled, zero-filled per day', async () => {
+    const db = makeDb((sql) => (/VIEWER_SIGNUP_DATE BETWEEN/.test(sql) ? [{ D: '2026-10-02', V: 5 }] : [{ D: '2026-10-02', V: 2 }, { D: '2026-10-03', V: 1 }]));
+    const res = await get(db, '/api/audience/series?from=2026-10-01&to=2026-10-03&kind=overall');
+    expect(res.status).toBe(200);
+    expect(res.body.points).toEqual([
+      { date: '2026-10-01', value: 0 },
+      { date: '2026-10-02', value: 3 },
+      { date: '2026-10-03', value: -1 },
+    ]);
+  });
+
+  it('cancelled alone stays positive', async () => {
+    const db = makeDb(() => [{ D: '2026-10-02', V: 4 }]);
+    const res = await get(db, '/api/audience/series?from=2026-10-01&to=2026-10-02&kind=cancelled');
+    expect(res.body.points.map((p) => p.value)).toEqual([0, 4]);
+    expect(db.calls.at(-1).sql).toMatch(/VIEWER_CANCEL_DATE BETWEEN/);
+  });
+
+  it('rejects an unknown kind', async () => {
+    const db = makeDb();
+    expect((await get(db, '/api/audience/series?kind=VIEWER_ID')).status).toBe(400);
+    expect(db.calls).toHaveLength(0);
+  });
+});
+
+describe('GET /api/audience/titles', () => {
+  it('counts each new subscriber once, for the first thing they watched', async () => {
+    const db = makeDb(() => [{ SHOW_ID: 'SER1', SHOW_TITLE: 'The Last Signal', KIND: 'Series', GENRE: 'Sci-Fi', THUMBNAIL: '/posters/SER1.svg', N: 12 }]);
+    const res = await get(db, '/api/audience/titles?from=2026-10-01&to=2026-10-07&limit=5');
+    expect(res.body.items).toEqual([{ id: 'SER1', title: 'The Last Signal', kind: 'Series', genre: 'Sci-Fi', thumbnail: '/posters/SER1.svg', newSubscribers: 12 }]);
+    expect(db.calls.at(-1).sql).toMatch(/PARTITION BY VIEWER_ID/);
   });
 });
 

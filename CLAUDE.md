@@ -30,7 +30,7 @@ React (Vite) -> Express -> Redis cache -> Snowflake, plus LLM text-to-SQL ("Ask"
 ## Resume state (update when it changes)
 - Branch `master` (PRs target `main`). Last commit: Ask help guide, e2e + security suites, hardening.
 - `docs/` (beginner-guide .pptx) is untracked; never commit `docs/~$*.pptx` (Office lock file).
-- Redesign done (uncommitted): tabs + Advanced mode (`adv=` in URL) + Ask drawer (no SQL shown) + dark default theme. Server API unchanged; `/api/ask` still returns `sql`, the client just doesn't show it.
+- OTT redesign done (branch `worktree-restructure`): Overview / Content / Audience tabs (Instagram-Insights style: KPI cards, poster rails, content list, subscriber growth), Advanced mode (`adv=`), Ask drawer (no SQL shown), dark default theme. New endpoints `/api/trending`, `/api/audience`, `/api/audience/series`, `/api/audience/titles`; URL param `growth=overall|new|cancelled`. `/api/ask` still returns `sql`, the client just doesn't show it.
 - Client entry: `frontend/App.jsx`; state/URL in `frontend/helpers/filters.js`; per-tab metrics in `frontend/helpers/dims.js`.
 - File structure simplified (branch `worktree-restructure`; original saved on branch `backup-before-restructure`). Behavior unchanged.
 

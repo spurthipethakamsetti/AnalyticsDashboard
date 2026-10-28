@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { badRequest } from '../errors.js';
 import { isValidIsoDate, daySpan } from '../data/dates.js';
-import { METRIC_KEYS, DIMENSION_KEYS, GRAIN_KEYS, LIST_FILTERS } from '../data/metrics.js';
+import { METRIC_KEYS, DIMENSION_KEYS, GRAIN_KEYS, LIST_FILTERS, TITLE_SORT_KEYS, AUDIENCE_KINDS } from '../data/metrics.js';
 
 const MAX_RANGE_DAYS = 366;
 
@@ -47,7 +47,22 @@ const schemas = {
   }),
   topTitles: z.object({
     ...filterShape,
+    metric: z.enum(TITLE_SORT_KEYS).default('views'),
+    limit: limit(50, 10),
+  }),
+  trending: z.object({
+    ...filterShape,
     metric: z.enum(METRIC_KEYS).default('views'),
+    limit: limit(20, 10),
+  }),
+  audience: z.object(filterShape),
+  audienceSeries: z.object({
+    ...filterShape,
+    kind: z.enum(['overall', ...Object.keys(AUDIENCE_KINDS)]).default('overall'),
+    grain: z.enum(GRAIN_KEYS).default('day'),
+  }),
+  audienceTitles: z.object({
+    ...filterShape,
     limit: limit(50, 10),
   }),
   search: z.object({

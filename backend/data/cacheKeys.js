@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 // Bump to invalidate every cached entry after a query or schema change.
-export const CACHE_VERSION = 'v1';
+export const CACHE_VERSION = 'v2';
 export const KEY_PREFIX = `ad:${CACHE_VERSION}:`;
 
 /** Time-to-live in seconds per cached resource. */
@@ -12,6 +12,7 @@ export const TTL = {
   timeseries: 300,
   breakdown: 300,
   topTitles: 600,
+  audience: 300,
   search: 600,
 };
 

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Panel } from '../../frontend/components/Panel.jsx';
 import { KpiTabs } from '../../frontend/components/KpiTabs.jsx';
-import { TopContentTable } from '../../frontend/components/TopContentTable.jsx';
+import { ContentList } from '../../frontend/components/ContentList.jsx';
 import { BreakdownPanel } from '../../frontend/components/BreakdownPanel.jsx';
 
 afterEach(() => {
@@ -47,28 +47,35 @@ describe('KpiTabs', () => {
       views: { value: 1_589_201, changePct: 16.75 },
       minutes: { value: 58_350_000, changePct: -4.77 },
       viewers: { value: 428_845, changePct: null },
-      impressions: { value: 5_507_345, changePct: 15.6 },
       revenue: { value: 83_647.48, changePct: 15.7 },
+      completion: { value: 72.4, changePct: 1.2 },
     },
   };
-  it('renders values, arrows, and a no-comparison state', () => {
-    render(<KpiTabs data={data} metric="views" onSelect={() => {}} />);
+  const audience = { previousComplete: true, subscribers: { total: 1000, new: 120, cancelled: 20, net: 100, netChangePct: 25 } };
+  const keys = ['views', 'minutes', 'viewers', 'subscribers', 'revenue', 'completion'];
+  it('renders a card per metric with values, arrows, and a no-comparison state', () => {
+    render(<KpiTabs data={data} audience={audience} keys={keys} metric="views" onSelect={() => {}} />);
+    expect(screen.getAllByRole('tab')).toHaveLength(6);
     expect(screen.getByText('1.6M')).toBeTruthy();
     expect(screen.getByText('$83.6K')).toBeTruthy();
-    expect(screen.getByText(/16\.8% vs previous period/)).toBeTruthy();
-    expect(screen.getByText(/4\.8% vs previous period/)).toBeTruthy();
+    expect(screen.getByText('72%')).toBeTruthy();
+    expect(screen.getByText('+100')).toBeTruthy();
+    expect(screen.getByText(/16\.8% vs previous/)).toBeTruthy();
+    expect(screen.getByText(/4\.8% vs previous/)).toBeTruthy();
     expect(screen.getByText('No comparison')).toBeTruthy();
   });
-  it('marks the selected tab and reports selection', () => {
+  it('marks the selected card and reports selection', () => {
     const onSelect = vi.fn();
-    render(<KpiTabs data={data} metric="views" onSelect={onSelect} />);
+    render(<KpiTabs data={data} audience={audience} keys={keys} metric="views" onSelect={onSelect} />);
     expect(screen.getByRole('tab', { name: /^Views/ }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: /Net subscribers/ }));
+    expect(onSelect).toHaveBeenCalledWith('subscribers');
     fireEvent.click(screen.getByRole('tab', { name: /Ad revenue/ }));
     expect(onSelect).toHaveBeenCalledWith('revenue');
   });
   it('shows placeholders before data arrives', () => {
-    render(<KpiTabs data={null} metric="views" onSelect={() => {}} loading />);
-    expect(screen.getAllByText('—')).toHaveLength(5);
+    render(<KpiTabs data={null} audience={null} keys={keys} metric="views" onSelect={() => {}} loading />);
+    expect(screen.getAllByText('—')).toHaveLength(6);
   });
 });
 
@@ -96,26 +103,26 @@ describe('BreakdownPanel', () => {
   });
 });
 
-describe('TopContentTable', () => {
-  const body = { items: [{ mediaId: 'M1', title: 'Title One', mediaType: 'Episode', views: 10, minutes: 120, viewers: 9, impressions: 30, revenue: 4.5 }] };
+describe('ContentList', () => {
+  const body = { items: [{ mediaId: 'M1', title: 'Title One', mediaType: 'Episode', genre: 'Drama', network: 'N', thumbnail: '/posters/M1.svg', published: '2026-10-01', views: 10, minutes: 120, viewers: 9, impressions: 30, revenue: 4.5, completion: 66 }] };
+  const props = { params: { from: 'a', to: 'b' }, sort: 'views', now: '2026-10-10', selected: [], onToggle: () => {}, enabled: true };
 
-  it('renders rows and filters to a title on click or Enter', async () => {
+  it('renders a poster row and filters to the title on click', async () => {
     ok(body);
     const onToggle = vi.fn();
-    render(<TopContentTable params={{ from: 'a', to: 'b' }} metric="views" selected={[]} onToggle={onToggle} enabled />);
-    const row = (await screen.findByText('Title One')).closest('tr');
+    render(<ContentList {...props} onToggle={onToggle} />);
+    const row = (await screen.findByText('Title One')).closest('button');
+    expect(row.textContent).toContain('Drama');
     fireEvent.click(row);
-    fireEvent.keyDown(row, { key: 'Enter' });
-    expect(onToggle).toHaveBeenCalledTimes(2);
     expect(onToggle).toHaveBeenCalledWith('Title One');
   });
 
-  it('sorts server-side when a column header is clicked', async () => {
+  it('asks the server for the chosen sort, including newest first', async () => {
     const spy = ok(body);
-    render(<TopContentTable params={{ from: 'a', to: 'b' }} metric="views" selected={[]} onToggle={() => {}} enabled />);
-    await screen.findByText('Title One');
-    fireEvent.click(screen.getByRole('button', { name: /Ad revenue/ }));
+    const { rerender } = render(<ContentList {...props} sort="revenue" />);
     await screen.findByText('Title One');
     expect(spy.mock.calls.at(-1)[0]).toContain('metric=revenue');
+    rerender(<ContentList {...props} sort="latest" />);
+    await vi.waitFor(() => expect(spy.mock.calls.at(-1)[0]).toContain('metric=latest'));
   });
 });

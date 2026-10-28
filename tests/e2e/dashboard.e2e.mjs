@@ -48,22 +48,25 @@ const ask = async (page, question) => {
 describe('dashboard', () => {
   it('loads with all widgets, no console errors and no failed requests', async () => {
     const { page, ctx, problems } = await open();
-    expect(await page.locator('.kpi').count()).toBe(3); // the simple overview: views, watch time, viewers
+    expect(await page.locator('.kpi').count()).toBe(6); // views, watch time, viewers, net subscribers, ad revenue, completion
     expect(await tile(page, /^Views/).textContent()).toContain('1.6M');
-    expect(await tile(page, /^Views/).textContent()).toContain('16.9% vs previous period');
-    expect(await page.locator('.recharts-area-curve').count()).toBe(1);
+    expect(await tile(page, /^Views/).textContent()).toContain('16.9% vs previous');
+    expect(await tile(page, /Net subscribers/).textContent()).toContain('+2,100');
+    expect(await page.locator('.recharts-line-curve').count()).toBeGreaterThanOrEqual(1);
     expect(await page.locator('section[aria-label="Where viewers watch"] .bar-row').count()).toBeGreaterThanOrEqual(3);
-    expect(await page.locator('.headline').textContent()).toMatch(/^Your content got .* views in the last 28 days$/);
+    expect(await page.locator('section[aria-label="Views by content type"] .type-row').count()).toBe(3);
+    expect(await page.getByRole('heading', { name: 'All content' }).count()).toBe(1);
     expect(await page.locator('.drawer').isVisible()).toBe(false); // the assistant is closed until asked for
     expect(await page.getByText(/synthetic/i).count()).toBe(0);
-    expect(await page.locator('section[aria-label="Top content"] tbody tr').count()).toBe(5);
+    expect(await page.locator('section[aria-label="Trending now"] .rail-card').count()).toBe(4); // poster rail
+    expect(await page.locator('section[aria-label="Trending now"] .poster').count()).toBe(4);
     expect(await page.title()).toBe('Media Analytics');
     expect(problems).toEqual([]);
     await ctx.close();
   });
 
   it('switches the chart metric from a KPI tile and keeps it in the URL', async () => {
-    const { page, ctx } = await open('/?tab=revenue');
+    const { page, ctx } = await open();
     await tile(page, /Ad revenue/).click();
     await settle(page);
     expect(await page.locator('section[aria-label="Ad revenue"] h2').textContent()).toBe('Ad revenue');
@@ -120,17 +123,34 @@ describe('dashboard', () => {
     await ctx.close();
   });
 
-  it('drills into a title from the table, by mouse and by keyboard', async () => {
+  it('lists content as poster rows, sorts them, and drills into a title by mouse and by keyboard', async () => {
     const { page, ctx } = await open('/?tab=content');
-    await page.locator('tbody tr', { hasText: 'Media Title 475' }).click();
-    await page.getByText('Title: Media Title 475').waitFor();
-    expect(page.url()).toContain('title=Media+Title+475');
+    await page.locator('.content-row').first().waitFor();
+    expect(await page.locator('.content-row').count()).toBe(5);
+    expect(await page.locator('.content-row .poster').count()).toBe(5);
+    const req = page.waitForRequest((r) => /\/api\/top-titles/.test(r.url()) && r.url().includes('metric=latest'));
+    await page.getByRole('button', { name: 'Latest', exact: true }).click();
+    await req;
+    await settle(page);
+    expect(page.url()).toContain('metric=latest');
+    await page.locator('.content-row', { hasText: 'The Last Signal S1E1' }).click();
+    await page.getByText('Title: The Last Signal S1E1').waitFor();
+    expect(page.url()).toContain('title=The+Last+Signal+S1E1');
     await settle(page);
     await page.getByRole('button', { name: 'Clear all' }).click();
     await settle(page);
-    await page.locator('tbody tr', { hasText: 'Media Title 9796' }).focus();
+    await page.locator('.content-row', { hasText: 'Midnight Run' }).focus();
     await page.keyboard.press('Enter');
-    await page.getByText('Title: Media Title 9796').waitFor();
+    await page.getByText('Title: Midnight Run').waitFor();
+    await ctx.close();
+  });
+
+  it('filters to a show from the trending poster rail', async () => {
+    const { page, ctx } = await open();
+    await page.locator('section[aria-label="Trending now"] .rail-card', { hasText: 'The Last Signal' }).click();
+    await page.getByText('Series: The Last Signal').waitFor();
+    expect(page.url()).toContain('series=The+Last+Signal');
+    await settle(page);
     await ctx.close();
   });
 
@@ -149,9 +169,9 @@ describe('dashboard', () => {
   it('searches titles in the full filter set (Advanced mode) and applies one', async () => {
     const { page, ctx } = await open('/?adv=platform');
     await page.getByRole('button', { name: /^Title/ }).click();
-    await page.getByLabel('Search Title').fill('9796');
-    await page.getByRole('button', { name: 'Media Title 9796' }).click();
-    await page.getByText('Title: Media Title 9796').waitFor();
+    await page.getByLabel('Search Title').fill('Paper');
+    await page.getByRole('button', { name: 'Paper Kingdoms' }).click();
+    await page.getByText('Title: Paper Kingdoms').waitFor();
     await ctx.close();
   });
 
@@ -166,14 +186,38 @@ describe('dashboard', () => {
 describe('tabs and Advanced mode', () => {
   it('switches sections and keeps them in the URL', async () => {
     const { page, ctx, problems } = await open();
-    for (const [name, probe] of [['Content', 'section[aria-label="Series"]'], ['Audience', 'section[aria-label="Country"]'], ['Revenue', 'section[aria-label="Ad impressions"]']]) {
+    for (const [name, probe] of [['Content', 'section[aria-label="Genre"]'], ['Audience', 'section[aria-label="Country"]']]) {
       await page.getByRole('tab', { name, exact: true }).click();
       await settle(page);
       await page.locator(probe).waitFor();
       expect(page.url()).toContain(`tab=${name.toLowerCase()}`);
     }
-    expect(await page.locator('.kpi').count()).toBe(2); // impressions and revenue
+    expect(await page.getByRole('tab', { name: 'Revenue', exact: true }).count()).toBe(0); // only Overview, Content, Audience
     expect(problems).toEqual([]);
+    await ctx.close();
+  });
+
+  it('Audience shows subscribers, a growth chart you can switch, and the posters new subscribers watched first', async () => {
+    const { page, ctx, problems } = await open('/?tab=audience');
+    expect(await page.locator('.aud-total').textContent()).toBe('55,908');
+    expect(await page.locator('.aud-summary .delta').textContent()).toContain('5.9%');
+    expect(await page.locator('section[aria-label="Subscriber growth over time"] .recharts-line-curve').count()).toBeGreaterThanOrEqual(1);
+    expect(await page.locator('section[aria-label="Top titles by new subscribers"] .rail-card').count()).toBe(4);
+    const req = page.waitForRequest((r) => /\/api\/audience\/series/.test(r.url()) && r.url().includes('kind=cancelled'));
+    await page.getByRole('button', { name: 'Cancelled', exact: true }).click();
+    await req;
+    await settle(page);
+    expect(page.url()).toContain('growth=cancelled');
+    expect(problems).toEqual([]);
+    await ctx.close();
+  });
+
+  it('the Net subscribers card swaps the Overview chart for the growth chart', async () => {
+    const { page, ctx } = await open();
+    await tile(page, /Net subscribers/).click();
+    await settle(page);
+    await page.locator('section[aria-label="Net subscribers"]').waitFor();
+    expect(page.url()).toContain('metric=subscribers');
     await ctx.close();
   });
 
@@ -198,7 +242,7 @@ describe('tabs and Advanced mode', () => {
     await page.getByText(/^Country: /).waitFor();
     await page.getByRole('button', { name: '← Back' }).click();
     await settle(page);
-    expect(await page.locator('.kpi').count()).toBe(3);
+    expect(await page.locator('.kpi').count()).toBe(6);
     expect(page.url()).not.toContain('adv=');
     expect(page.url()).toContain('country='); // the filter picked in Advanced mode carries over
     expect(problems).toEqual([]);
@@ -278,7 +322,7 @@ describe('resilience, layout and accessibility', () => {
     await page.getByRole('button', { name: 'Try again' }).click();
     await page.waitForSelector('.kpi');
     await settle(page);
-    expect(await page.locator('.kpi').count()).toBe(3);
+    expect(await page.locator('.kpi').count()).toBe(6);
     await ctx.close();
   });
 
@@ -286,14 +330,14 @@ describe('resilience, layout and accessibility', () => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await ctx.newPage();
     await page.route('**/api/top-titles*', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: { code: 'DB_QUERY_ERROR', message: 'The database query failed.', requestId: 'abc-123' } }) }));
-    await page.goto(stack.url, { waitUntil: 'networkidle' });
-    const panel = page.locator('section[aria-label="Top content"]');
+    await page.goto(`${stack.url}/?tab=content`, { waitUntil: 'networkidle' });
+    const panel = page.locator('section[aria-label="Content"]');
     await panel.getByText('Couldn’t load this data.').waitFor();
     expect(await panel.textContent()).toContain('abc-123');
-    expect(await page.locator('.kpi').count()).toBe(3); // the rest of the dashboard still works
+    expect(await page.locator('section[aria-label="Genre"] .bar-row').count()).toBeGreaterThanOrEqual(2); // the rest of the page still works
     await page.unroute('**/api/top-titles*');
     await panel.getByRole('button', { name: 'Try again' }).click();
-    await panel.locator('tbody tr').first().waitFor();
+    await panel.locator('.content-row').first().waitFor();
     await ctx.close();
   });
 

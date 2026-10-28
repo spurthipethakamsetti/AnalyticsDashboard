@@ -1,4 +1,4 @@
-/** Section tabs (Overview, Content, ...). The active tab lives in the URL. */
+/** Section tabs (Overview, Content, Audience). The active tab lives in the URL. */
 export function Tabs({ tabs, active, onSelect }) {
   return (
     <div className="tabs" role="tablist" aria-label="Sections">
@@ -11,12 +11,12 @@ export function Tabs({ tabs, active, onSelect }) {
   );
 }
 
-/** Compact metric chooser for tabs that do not use the big KPI tiles. */
-export function MetricPicker({ metrics, metric, onSelect }) {
+/** Rounded filter pills (Latest, Views, Viewers...). `items` are { id, label }. */
+export function Pills({ items, active, onSelect, label }) {
   return (
-    <div className="seg" role="group" aria-label="Metric">
-      {metrics.map((m) => (
-        <button key={m.key} type="button" aria-pressed={metric === m.key} onClick={() => onSelect(m.key)}>{m.label}</button>
+    <div className="pills" role="group" aria-label={label}>
+      {items.map((p) => (
+        <button key={p.id} type="button" className="pill" aria-pressed={active === p.id} onClick={() => onSelect(p.id)}>{p.label}</button>
       ))}
     </div>
   );

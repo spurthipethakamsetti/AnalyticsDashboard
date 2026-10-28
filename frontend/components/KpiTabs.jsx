@@ -1,4 +1,5 @@
-import { METRICS, formatCompact, formatDelta, formatFull } from '../helpers/format.js';
+import { METRICS, formatCompact, formatDelta, formatFull, formatSigned } from '../helpers/format.js';
+import { KPI_LABELS } from '../helpers/dims.js';
 
 function Delta({ pct, complete }) {
   if (pct === null || pct === undefined) {
@@ -13,32 +14,42 @@ function Delta({ pct, complete }) {
     <span className={`delta ${up ? 'up' : 'down'}`}>
       <span aria-hidden="true">{up ? '▲' : '▼'}</span>
       <span className="sr-only">{up ? 'Up' : 'Down'}</span>
-      {formatDelta(pct)} vs previous period
+      {formatDelta(pct)} vs previous
     </span>
   );
 }
 
-/** The five KPIs. Each tile is also a tab: selecting one switches the main chart's metric. */
-export function KpiTabs({ data, metric, onSelect, loading, keys }) {
-  const shown = keys ? METRICS.filter((m) => keys.includes(m.key)) : METRICS;
+/** One card per metric. Each card is also a tab: selecting one switches the chart below it. */
+function card(key, data, audience) {
+  if (key === 'subscribers') {
+    const s = audience?.subscribers;
+    return { value: s ? formatSigned(s.net) : '—', full: s ? `${formatFull('views', s.new)} new, ${formatFull('views', s.cancelled)} cancelled` : undefined, pct: s?.netChangePct, complete: audience?.previousComplete, ready: Boolean(s) };
+  }
+  const k = data?.kpis?.[key];
+  const unit = METRICS.find((m) => m.key === key)?.unit === 'h' ? 'h' : '';
+  return { value: k ? `${formatCompact(key, k.value)}${unit}` : '—', full: k ? formatFull(key, k.value) : undefined, pct: k?.changePct, complete: data?.previousComplete, ready: Boolean(k) };
+}
+
+export function KpiTabs({ data, audience, metric, onSelect, loading, keys }) {
+  const shown = keys ?? METRICS.map((m) => m.key);
   return (
-    <div className="kpis" role="tablist" aria-label="Metrics" aria-busy={loading} style={{ '--cols': shown.length }}>
-      {shown.map((m) => {
-        const k = data?.kpis?.[m.key];
+    <div className="kpis" role="tablist" aria-label="Metrics" aria-busy={loading}>
+      {shown.map((key) => {
+        const c = card(key, data, audience);
         return (
           <button
-            key={m.key}
+            key={key}
             type="button"
             role="tab"
-            id={`kpi-${m.key}`}
+            id={`kpi-${key}`}
             className="kpi"
-            aria-selected={metric === m.key}
-            onClick={() => onSelect(m.key)}
-            style={loading && data ? { opacity: 0.6 } : undefined}
+            aria-selected={metric === key}
+            onClick={() => onSelect(key)}
+            style={loading && c.ready ? { opacity: 0.6 } : undefined}
           >
-            <span className="label">{m.label}</span>
-            <span className="value" title={k ? formatFull(m.key, k.value) : undefined}>{k ? formatCompact(m.key, k.value) : '—'}</span>
-            {k ? <Delta pct={k.changePct} complete={data.previousComplete} /> : <span className="delta">&nbsp;</span>}
+            <span className="label">{KPI_LABELS[key] ?? key}</span>
+            <span className="value" title={c.full}>{c.value}</span>
+            {c.ready ? <Delta pct={c.pct} complete={c.complete} /> : <span className="delta">&nbsp;</span>}
           </button>
         );
       })}

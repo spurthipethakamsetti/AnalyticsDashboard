@@ -50,7 +50,7 @@ The main idea: never trust user input or LLM output. Only allowlists, bind varia
 
 **New metric**
 1. Add it to `METRICS` in `metrics.js` (`agg` and `cond`).
-2. Add it to `TAB_METRICS` and the `headline` text in `frontend/helpers/dims.js`.
+2. Add it to `TAB_METRICS`, `KPI_LABELS` (and `PILL_LABELS` for the Content tab) in `frontend/helpers/dims.js`, and to `METRICS` in `frontend/helpers/format.js`.
 3. Add it to `METRIC_KEYS` in `frontend/helpers/filters.js` (the URL ignores metrics not in that list).
 4. Describe it in `backend/ask/metrics.json` with synonyms, so Ask knows the words people use.
 5. Add a test in `tests/backend/queryBuilding.test.js`.

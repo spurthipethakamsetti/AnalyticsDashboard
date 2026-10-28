@@ -1,23 +1,23 @@
 import { useApi } from './helpers/useApi.js';
-import { PRESETS, TABS, filterParams, resolveRange, useFilters } from './helpers/filters.js';
-import { TAB_METRICS, headline } from './helpers/dims.js';
-import { METRICS, formatFull, formatRange } from './helpers/format.js';
+import { TABS, filterParams, resolveRange, useFilters } from './helpers/filters.js';
+import { PILL_LABELS, TAB_METRICS, apiMetric } from './helpers/dims.js';
+import { formatRange } from './helpers/format.js';
 import { FilterBar } from './components/FilterBar.jsx';
 import { KpiTabs } from './components/KpiTabs.jsx';
 import { TimeSeriesPanel } from './components/TimeSeriesPanel.jsx';
+import { GrowthPanel } from './components/GrowthPanel.jsx';
 import { BreakdownPanel } from './components/BreakdownPanel.jsx';
-import { TopContentTable } from './components/TopContentTable.jsx';
+import { ContentList } from './components/ContentList.jsx';
+import { ContentTypeBars } from './components/ContentTypeBars.jsx';
+import { AudienceSummary } from './components/AudienceSummary.jsx';
 import { DonutCard } from './components/DonutCard.jsx';
-import { Tabs, MetricPicker } from './components/Tabs.jsx';
+import { NewSubscribersRail, TrendingRail } from './components/PosterRail.jsx';
+import { Pills, Tabs } from './components/Tabs.jsx';
 import { AdvancedView } from './components/AdvancedView.jsx';
 import { AskDrawer } from './components/AskDrawer.jsx';
 import { ThemeToggle } from './components/ThemeToggle.jsx';
 
-const whenPhrase = (filters, range) => {
-  const preset = PRESETS.find((p) => p.id === filters.preset);
-  if (preset?.days) return `in the last ${preset.days} days`;
-  return preset ? 'across all available data' : `from ${formatRange(range.from, range.to)}`;
-};
+const SORT_PILLS = TAB_METRICS.content.map((id) => ({ id, label: PILL_LABELS[id] }));
 
 export default function App() {
   const [filters, actions] = useFilters();
@@ -30,7 +30,9 @@ export default function App() {
   // Each tab offers its own metrics; fall back to the tab's first one if the URL holds another.
   const allowed = TAB_METRICS[filters.tab];
   const metric = allowed.includes(filters.metric) ? filters.metric : allowed[0];
-  const kpis = useApi('/api/kpis', params, { enabled: ready && !filters.adv });
+  const api = apiMetric(metric); // what the breakdown APIs can aggregate (subscribers / latest fall back to views)
+  const kpis = useApi('/api/kpis', params, { enabled: ready && !filters.adv && filters.tab === 'overview' });
+  const audience = useApi('/api/audience', params, { enabled: ready && !filters.adv && filters.tab !== 'content' });
 
   if (options.error) {
     return (
@@ -47,16 +49,17 @@ export default function App() {
   }
 
   const toggle = (key) => (v) => actions.toggle(key, v);
-  const kpi = kpis.data?.kpis?.[metric];
   const header = (
     <div className="topbar">
-      <h1>Media analytics</h1>
+      <h1>OTT Insights</h1>
       <div className="topbar-right">
         <span className="sub">{bounds ? `Data: ${formatRange(bounds.min, bounds.max)}` : 'Loading…'}</span>
         <ThemeToggle />
       </div>
     </div>
   );
+  const dateFilter = <FilterBar state={filters} actions={actions} options={options.data} range={range} simple />;
+  const sectionHead = (title) => <div className="section-head"><h2>{title}</h2>{dateFilter}</div>;
 
   if (filters.adv) {
     return (
@@ -68,63 +71,57 @@ export default function App() {
     );
   }
 
-  const chart = (
-    <TimeSeriesPanel params={params} metric={metric} grain={filters.grain} onGrain={actions.setGrain} onReset={actions.clear} enabled={ready} />
-  );
   const bars = (title, by, filterKey, extra = {}) => (
-    <BreakdownPanel key={by} title={title} by={by} filterKey={filterKey} metric={metric} params={params} selected={filters.lists[filterKey]} onToggle={toggle(filterKey)} onReset={actions.clear} enabled={ready} onSeeMore={() => actions.setAdv(by)} {...extra} />
+    <BreakdownPanel key={by} title={title} by={by} filterKey={filterKey} metric={extra.metric ?? api} params={params} selected={filters.lists[filterKey]} onToggle={toggle(filterKey)} onReset={actions.clear} enabled={ready} onSeeMore={() => actions.setAdv(by)} />
   );
+  const donut = (title, by, filterKey, hint, m = api) => (
+    <DonutCard title={title} hint={hint} by={by} filterKey={filterKey} metric={m} params={params} selected={filters.lists[filterKey]} onToggle={toggle(filterKey)} onReset={actions.clear} enabled={ready} onSeeMore={() => actions.setAdv(by)} />
+  );
+  const retry = (q) => q.error && <div className="panel state" role="alert">{q.error.message} <button type="button" className="btn" onClick={q.reload}>Try again</button></div>;
 
   return (
     <main className="app">
       {header}
       <Tabs tabs={TABS} active={filters.tab} onSelect={actions.setTab} />
-      <FilterBar state={filters} actions={actions} options={options.data} range={range} simple />
 
       {filters.tab === 'overview' && (
         <>
-          <h2 className="headline" aria-live="polite">{kpi && range ? headline(metric, kpi.value, formatFull, whenPhrase(filters, range)) : ' '}</h2>
-          <KpiTabs data={kpis.data} metric={metric} onSelect={actions.setMetric} loading={kpis.loading} keys={allowed} />
-          {kpis.error && <div className="panel state" role="alert">{kpis.error.message} <button type="button" className="btn" onClick={kpis.reload}>Try again</button></div>}
-          {chart}
+          {sectionHead('All content')}
+          <TrendingRail params={params} metric={metric} lists={filters.lists} onToggle={actions.toggle} onReset={actions.clear} enabled={ready} />
+          <KpiTabs data={kpis.data} audience={audience.data} metric={metric} onSelect={actions.setMetric} loading={kpis.loading || audience.loading} keys={allowed} />
+          {retry(kpis)}
+          {metric === 'subscribers'
+            ? <GrowthPanel title="Net subscribers" params={params} kind={filters.growth} onKind={actions.setGrowth} grain={filters.grain} onGrain={actions.setGrain} onReset={actions.clear} enabled={ready} />
+            : <TimeSeriesPanel params={params} metric={metric} grain={filters.grain} onGrain={actions.setGrain} onReset={actions.clear} enabled={ready} />}
           <div className="grid-2">
-            <DonutCard title="Where viewers watch" hint="By platform" by="platform" filterKey="platform" metric={metric} params={params} selected={filters.lists.platform} onToggle={toggle('platform')} onReset={actions.clear} enabled={ready} onSeeMore={() => actions.setAdv('platform')} />
-            <TopContentTable compact params={params} metric={metric} selected={filters.lists.title} onToggle={toggle('title')} onReset={actions.clear} enabled={ready} onSeeMore={() => actions.setAdv('title')} />
+            <ContentTypeBars params={params} metric={metric} selected={filters.lists.mediaType} onToggle={toggle('mediaType')} onReset={actions.clear} enabled={ready} />
+            {donut('Where viewers watch', 'platform', 'platform', 'By platform')}
           </div>
         </>
       )}
 
       {filters.tab === 'content' && (
         <>
-          <MetricPicker metrics={METRICS} metric={metric} onSelect={actions.setMetric} />
-          <TopContentTable params={params} metric={metric} selected={filters.lists.title} onToggle={toggle('title')} onReset={actions.clear} enabled={ready} onSeeMore={() => actions.setAdv('title')} />
+          {sectionHead('All content')}
+          <Pills items={SORT_PILLS} active={metric} onSelect={actions.setMetric} label="Sort by" />
+          <ContentList params={params} sort={metric} now={range?.to} selected={filters.lists.title} onToggle={toggle('title')} onReset={actions.clear} enabled={ready} />
           <div className="grid-2">
-            {bars('Series', 'series', 'series')}
-            {bars('Media type', 'media_type', 'mediaType')}
+            {bars('Genre', 'genre', 'genre')}
+            {bars('Network', 'network', 'network')}
           </div>
         </>
       )}
 
       {filters.tab === 'audience' && (
         <>
-          <MetricPicker metrics={METRICS} metric={metric} onSelect={actions.setMetric} />
+          <div className="section-head"><AudienceSummary query={audience} />{dateFilter}</div>
+          <GrowthPanel params={params} kind={filters.growth} onKind={actions.setGrowth} grain={filters.grain} onGrain={actions.setGrain} onReset={actions.clear} enabled={ready} />
+          <NewSubscribersRail params={params} lists={filters.lists} onToggle={actions.toggle} onReset={actions.clear} enabled={ready} />
           <div className="grid-2">
-            <DonutCard title="Platform" by="platform" filterKey="platform" metric={metric} params={params} selected={filters.lists.platform} onToggle={toggle('platform')} onReset={actions.clear} enabled={ready} onSeeMore={() => actions.setAdv('platform')} />
-            {bars('Country', 'country', 'country')}
-            {bars('Plan', 'access_type', 'accessType')}
-            {bars('Live / VOD', 'streaming_type', 'streamingType')}
-          </div>
-        </>
-      )}
-
-      {filters.tab === 'revenue' && (
-        <>
-          <KpiTabs data={kpis.data} metric={metric} onSelect={actions.setMetric} loading={kpis.loading} keys={allowed} />
-          {kpis.error && <div className="panel state" role="alert">{kpis.error.message} <button type="button" className="btn" onClick={kpis.reload}>Try again</button></div>}
-          {chart}
-          <div className="grid-2">
-            {bars('Country', 'country', 'country')}
-            {bars('Platform', 'platform', 'platform')}
+            {bars('Country', 'country', 'country', { metric: 'viewers' })}
+            {donut('Devices', 'platform', 'platform', 'Unique viewers by platform', 'viewers')}
+            {bars('Plan', 'access_type', 'accessType', { metric: 'viewers' })}
+            {bars('Genre', 'genre', 'genre', { metric: 'viewers' })}
           </div>
         </>
       )}

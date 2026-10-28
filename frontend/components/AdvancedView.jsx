@@ -19,7 +19,7 @@ function useRows(dim, params, metrics, sortBy, enabled) {
   const titles = useApi('/api/top-titles', { ...rest, metric: sortBy, limit: MAX_ROWS }, { enabled: enabled && isTitle });
   const on = (k) => enabled && !isTitle && metrics.includes(k);
   const call = (k) => useApi('/api/breakdown', { ...rest, by: dim.id, metric: k, limit: MAX_ROWS }, { enabled: on(k) }); // eslint-disable-line react-hooks/rules-of-hooks
-  const per = { views: call('views'), minutes: call('minutes'), viewers: call('viewers'), impressions: call('impressions'), revenue: call('revenue') };
+  const per = { views: call('views'), minutes: call('minutes'), viewers: call('viewers'), impressions: call('impressions'), revenue: call('revenue'), completion: call('completion') };
 
   const active = isTitle ? [titles] : metrics.map((k) => per[k]);
   const base = isTitle ? titles : per[sortBy];

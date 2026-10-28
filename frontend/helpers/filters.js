@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer } from 'react';
 import { addDays } from './format.js';
 
-export const LIST_KEYS = ['platform', 'country', 'title', 'series', 'mediaType', 'streamingType', 'accessType'];
+export const LIST_KEYS = ['platform', 'country', 'title', 'series', 'mediaType', 'streamingType', 'accessType', 'genre', 'network'];
 export const PRESETS = [
   { id: '7', label: 'Last 7 days', days: 7 },
   { id: '14', label: 'Last 14 days', days: 14 },
@@ -9,7 +9,8 @@ export const PRESETS = [
   { id: '90', label: 'Last 90 days', days: 90 },
   { id: 'all', label: 'All data', days: null },
 ];
-const METRIC_KEYS = ['views', 'minutes', 'viewers', 'impressions', 'revenue'];
+const METRIC_KEYS = ['views', 'minutes', 'viewers', 'impressions', 'revenue', 'completion', 'subscribers', 'latest'];
+const GROWTH_KEYS = ['overall', 'new', 'cancelled'];
 const GRAINS = ['day', 'week', 'month'];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -17,13 +18,12 @@ export const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'content', label: 'Content' },
   { id: 'audience', label: 'Audience' },
-  { id: 'revenue', label: 'Revenue' },
 ];
-const ADV_KEYS = ['platform', 'country', 'media_type', 'streaming_type', 'access_type', 'series', 'title'];
+const ADV_KEYS = ['platform', 'country', 'genre', 'network', 'media_type', 'streaming_type', 'access_type', 'series', 'title'];
 
 const emptyLists = () => Object.fromEntries(LIST_KEYS.map((k) => [k, []]));
 // `tab` is the visible section; `adv` is the breakdown shown in Advanced mode (null = normal view).
-export const initialState = { preset: '28', from: null, to: null, metric: 'views', grain: 'day', tab: 'overview', adv: null, lists: emptyLists() };
+export const initialState = { preset: '28', from: null, to: null, metric: 'views', grain: 'day', tab: 'overview', growth: 'overall', adv: null, lists: emptyLists() };
 
 export function parseSearch(search) {
   const p = new URLSearchParams(search);
@@ -34,6 +34,7 @@ export function parseSearch(search) {
   if (METRIC_KEYS.includes(p.get('metric'))) s.metric = p.get('metric');
   if (GRAINS.includes(p.get('grain'))) s.grain = p.get('grain');
   if (TABS.some((t) => t.id === p.get('tab'))) s.tab = p.get('tab');
+  if (GROWTH_KEYS.includes(p.get('growth'))) s.growth = p.get('growth');
   if (ADV_KEYS.includes(p.get('adv'))) s.adv = p.get('adv');
   for (const k of LIST_KEYS) s.lists[k] = (p.get(k) ?? '').split(',').filter(Boolean);
   return s;
@@ -48,6 +49,7 @@ export function toSearch(state) {
   if (state.metric !== initialState.metric) p.set('metric', state.metric);
   if (state.grain !== initialState.grain) p.set('grain', state.grain);
   if (state.tab !== initialState.tab) p.set('tab', state.tab);
+  if (state.growth !== initialState.growth) p.set('growth', state.growth);
   if (state.adv) p.set('adv', state.adv);
   for (const k of LIST_KEYS) if (state.lists[k].length) p.set(k, state.lists[k].join(','));
   const s = p.toString();
@@ -74,6 +76,8 @@ export function reducer(state, action) {
       return { ...state, metric: action.metric };
     case 'grain':
       return { ...state, grain: action.grain };
+    case 'growth':
+      return { ...state, growth: action.growth };
     case 'tab':
       return { ...state, tab: action.tab, adv: null };
     case 'adv':
@@ -108,6 +112,7 @@ export function useFilters() {
       setMetric: (metric) => dispatch({ type: 'metric', metric }),
       setGrain: (grain) => dispatch({ type: 'grain', grain }),
       setTab: (tab) => dispatch({ type: 'tab', tab }),
+      setGrowth: (growth) => dispatch({ type: 'growth', growth }),
       setAdv: (dim) => dispatch({ type: 'adv', dim }),
       toggle: (key, value) => dispatch({ type: 'toggle', key, value }),
       setList: (key, values) => dispatch({ type: 'set', key, values }),

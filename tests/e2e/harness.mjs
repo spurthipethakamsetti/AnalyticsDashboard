@@ -44,6 +44,8 @@ const FILTERS = {
   mediaTypes: ['Episode', 'Clip', 'Movie'].map((v) => [v, v]),
   streamingTypes: ['LIVE', 'VOD'].map((v) => [v, v]),
   accessTypes: ['Ad-supported', 'Subscription'].map((v) => [v, v]),
+  genres: ['Drama', 'Sci-Fi', 'Comedy'].map((v) => [v, v]),
+  networks: ['Northlight', 'Harbor TV'].map((v) => [v, v]),
 };
 const BREAKDOWNS = [
   [/AS KEY, PLATFORM AS LABEL/, [['Mobile', 44], ['Smart TV', 25], ['Desktop', 18], ['Tablet', 13]]],
@@ -51,9 +53,12 @@ const BREAKDOWNS = [
   [/MEDIA_TYPE AS KEY/, [['Episode', 37], ['Clip', 32], ['Movie', 31]]],
   [/ACCESS_TYPE AS KEY/, [['Ad-supported', 62], ['Subscription', 38]]],
   [/STREAMING_TYPE AS KEY/, [['VOD', 55], ['LIVE', 45]]],
-  [/SERIES_TITLE AS KEY/, [['Series Title 15', 40], ['Series Title 269', 20]]],
+  [/SERIES_TITLE AS KEY/, [['The Last Signal', 40], ['Harbor Lights', 20]]],
+  [/GENRE AS KEY/, [['Drama', 45], ['Sci-Fi', 35], ['Comedy', 20]]],
+  [/NETWORK_NAME AS KEY/, [['Northlight', 60], ['Harbor TV', 40]]],
 ];
-const TITLES = ['Media Title 475', 'Media Title 9796', 'Media Title 4588', 'Media Title 4846', 'Media Title 7835'];
+const TITLES = ['The Last Signal S1E1', 'Midnight Run', 'Harbor Lights S1E2', 'Paper Kingdoms', 'Glass Orchard'];
+const SHOWS = [['SER1', 'The Last Signal', 'Series', 'Sci-Fi'], ['MOV1', 'Midnight Run', 'Movie', 'Drama'], ['SER2', 'Harbor Lights', 'Series', 'Drama'], ['MOV2', 'Paper Kingdoms', 'Movie', 'Comedy']];
 
 /** Answers each query shape the app issues. Filtered requests return half the numbers so refiltering is observable. */
 function fakeExecute(state) {
@@ -71,27 +76,37 @@ function fakeExecute(state) {
     const filtered = binds.some((b) => !isDate(b));
     const f = filtered ? 0.5 : 1;
     if (/AS K, /.test(sql)) return Object.entries(FILTERS).flatMap(([k, list]) => list.map(([V, L]) => ({ K: k, V, L })));
+    if (/NEW_CUR/.test(sql)) {
+      return [{ NEW_CUR: 3000 * f, CAN_CUR: 900 * f, NEW_PREV: 2500 * f, CAN_PREV: 1000 * f, ACTIVE_END: 55_908 * f, ACTIVE_START: 52_773 * f }];
+    }
+    if (/RN = 1/.test(sql)) {
+      return SHOWS.map(([SHOW_ID, SHOW_TITLE, KIND, GENRE], i) => ({ SHOW_ID, SHOW_TITLE, KIND, GENRE, THUMBNAIL: `/posters/${SHOW_ID}.svg`, N: Math.round((900 - i * 200) * f) }));
+    }
+    if (/SHOW_ID/.test(sql)) {
+      return SHOWS.map(([SHOW_ID, SHOW_TITLE, KIND, GENRE], i) => ({ SHOW_ID, SHOW_TITLE, KIND, GENRE, THUMBNAIL: `/posters/${SHOW_ID}.svg`, VIEWS: (46868 - i * 7000) * f, MINUTES: 1_800_000 * f, VIEWERS: (44204 - i * 6500) * f, IMPRESSIONS: 169464 * f, REVENUE: 2584 * f, COMPLETION: 71.5 }));
+    }
     if (/CUR_VIEWS/.test(sql)) {
       return [{
         CUR_VIEWS: 1_589_201 * f, PREV_VIEWS: 1_360_000 * f, CUR_MINUTES: 58_350_000 * f, PREV_MINUTES: 50_600_000 * f,
         CUR_VIEWERS: 428_845 * f, PREV_VIEWERS: 418_600 * f, CUR_IMPRESSIONS: 5_507_345 * f, PREV_IMPRESSIONS: 4_760_000 * f,
-        CUR_REVENUE: 83_647.48 * f, PREV_REVENUE: 72_300 * f,
+        CUR_REVENUE: 83_647.48 * f, PREV_REVENUE: 72_300 * f, CUR_COMPLETION: 72.4, PREV_COMPLETION: 70.1,
       }];
     }
     if (/DATE_TRUNC\('(DAY|WEEK|MONTH)'/.test(sql)) {
       const grain = sql.match(/DATE_TRUNC\('(DAY|WEEK|MONTH)'/)[1];
-      return buckets(binds[0], binds[1], grain).map((D_, i) => ({ D: D_, V: Math.round((50000 + (i % 7) * 3000) * scaleFor(sql) * f) }));
+      const sub = /VIEWER_CANCEL_DATE\), 'YYYY/.test(sql) ? 0.01 : /VIEWER_SIGNUP_DATE\), 'YYYY/.test(sql) ? 0.03 : 1; // subscriber series: cancelled < new
+      return buckets(binds[0], binds[1], grain).map((D_, i) => ({ D: D_, V: Math.round((50000 + (i % 7) * 3000) * scaleFor(sql) * f * sub) }));
     }
     if (/AS KEY/.test(sql)) {
       const [, items] = BREAKDOWNS.find(([re]) => re.test(sql)) ?? [null, []];
       return items.map(([KEY, pct, LABEL]) => ({ KEY, LABEL: LABEL ?? KEY, V: Math.round(pct * 10_000 * scaleFor(sql) * f) }));
     }
     if (/MEDIA_ID, MEDIA_TITLE, MEDIA_TYPE/.test(sql)) {
-      return TITLES.map((t, i) => ({ MEDIA_ID: `M${i}`, MEDIA_TITLE: t, MEDIA_TYPE: ['Episode', 'Clip', 'Movie'][i % 3], VIEWS: (46868 - i * 7000) * f, MINUTES: 1_800_000 * f, VIEWERS: (44204 - i * 6500) * f, IMPRESSIONS: 169464 * f, REVENUE: 2584 * f }));
+      return TITLES.map((t, i) => ({ MEDIA_ID: `M${i}`, MEDIA_TITLE: t, MEDIA_TYPE: ['Episode', 'Clip', 'Movie'][i % 3], GENRE: 'Drama', NETWORK_NAME: 'Northlight', THUMBNAIL: `/posters/M${i}.svg`, PUBLISHED: '2026-09-01', COMPLETION: 70, VIEWS: (46868 - i * 7000) * f, MINUTES: 1_800_000 * f, VIEWERS: (44204 - i * 6500) * f, IMPRESSIONS: 169464 * f, REVENUE: 2584 * f }));
     }
     if (/ILIKE/.test(sql)) {
       const needle = binds[0].replace(/[%\\]/g, '').toLowerCase();
-      return (/MEDIA_TITLE/.test(sql) ? TITLES : ['Series Title 15', 'Series Title 269']).filter((t) => t.toLowerCase().includes(needle)).map((V) => ({ V, N: 1 }));
+      return (/MEDIA_TITLE/.test(sql) ? TITLES : ['The Last Signal', 'Harbor Lights']).filter((t) => t.toLowerCase().includes(needle)).map((V) => ({ V, N: 1 }));
     }
     return [];
   };

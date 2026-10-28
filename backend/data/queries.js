@@ -1,5 +1,5 @@
-import { VIEW, METRICS, METRIC_KEYS, DIMENSIONS, GRAINS } from './metrics.js';
-import { buildWhere } from './where.js';
+import { VIEW, METRICS, METRIC_KEYS, DIMENSIONS, GRAINS, TITLE_SORTS, AUDIENCE_KINDS } from './metrics.js';
+import { buildFilters, buildWhere } from './where.js';
 import { addDays, bucketEnd, eachDay, previousPeriod } from './dates.js';
 
 // All dashboard SQL lives here. Every value is a bind variable; identifiers
@@ -42,9 +42,11 @@ export async function getFilterOptions(db) {
       distinct('mediaTypes', 'MEDIA_TYPE'),
       distinct('streamingTypes', 'STREAMING_TYPE'),
       distinct('accessTypes', 'ACCESS_TYPE'),
+      distinct('genres', 'GENRE'),
+      distinct('networks', 'NETWORK_NAME'),
     ].join(' UNION ALL ') + ' ORDER BY K, L',
   );
-  const out = { dateBounds: bounds, platforms: [], countries: [], mediaTypes: [], streamingTypes: [], accessTypes: [] };
+  const out = { dateBounds: bounds, platforms: [], countries: [], mediaTypes: [], streamingTypes: [], accessTypes: [], genres: [], networks: [] };
   for (const r of rows) out[r.K].push({ value: r.V, label: r.L });
   return out;
 }
@@ -123,11 +125,12 @@ export async function getBreakdown(db, f, { metric, by, limit }) {
   return { metric, by, range: { from: f.from, to: f.to }, items: rows.map((r) => ({ key: r.KEY, label: r.LABEL, value: num(r.V) })) };
 }
 
+/** Titles watched in the range, ordered by a metric (or newest first when metric = 'latest'). */
 export async function getTopTitles(db, f, { metric, limit }) {
   const where = buildWhere(f);
   const select = METRIC_KEYS.map((k) => `${METRICS[k].agg} AS ${k.toUpperCase()}`).join(', ');
   const rows = await db.executeQuery(
-    `SELECT MEDIA_ID, MEDIA_TITLE, MEDIA_TYPE, ${select} FROM ${VIEW} WHERE ${where.sql} GROUP BY MEDIA_ID, MEDIA_TITLE, MEDIA_TYPE ORDER BY ${metric.toUpperCase()} DESC, MEDIA_ID LIMIT ${Number(limit)}`,
+    `SELECT MEDIA_ID, MEDIA_TITLE, MEDIA_TYPE, GENRE, NETWORK_NAME, THUMBNAIL, TO_VARCHAR(PUBLISHED_DATE, 'YYYY-MM-DD') AS PUBLISHED, ${select} FROM ${VIEW} WHERE ${where.sql} GROUP BY MEDIA_ID, MEDIA_TITLE, MEDIA_TYPE, GENRE, NETWORK_NAME, THUMBNAIL, PUBLISHED_DATE ORDER BY ${TITLE_SORTS[metric]}, MEDIA_ID LIMIT ${Number(limit)}`,
     where.binds,
   );
   return {
@@ -137,8 +140,125 @@ export async function getTopTitles(db, f, { metric, limit }) {
       mediaId: r.MEDIA_ID,
       title: r.MEDIA_TITLE,
       mediaType: r.MEDIA_TYPE,
+      genre: r.GENRE,
+      network: r.NETWORK_NAME,
+      thumbnail: r.THUMBNAIL,
+      published: r.PUBLISHED,
       ...Object.fromEntries(METRIC_KEYS.map((k) => [k, num(r[k.toUpperCase()])])),
     })),
+  };
+}
+
+// ---- Audience: subscribers are viewers; "new" = signed up in the range, "cancelled" = cancelled in it. ----
+// Date filters here use the viewer's signup/cancel dates, so only the list filters (no event date) apply.
+
+const pctChange = (value, previous) => (previous === 0 ? null : Number((((value - previous) / Math.abs(previous)) * 100).toFixed(2)));
+
+/** Subscriber totals for the range, compared with the previous period. */
+export async function getAudience(db, f) {
+  const prev = previousPeriod(f.from, f.to);
+  const before = addDays(f.from, -1);
+  const filters = buildFilters(f);
+  const inRange = (col) => `COUNT(DISTINCT IFF(${col} BETWEEN TO_DATE(?) AND TO_DATE(?), VIEWER_ID, NULL))`;
+  const active = 'COUNT(DISTINCT IFF(VIEWER_SIGNUP_DATE <= TO_DATE(?) AND (VIEWER_CANCEL_DATE IS NULL OR VIEWER_CANCEL_DATE > TO_DATE(?)), VIEWER_ID, NULL))';
+  const [row] = await db.executeQuery(
+    `SELECT ${inRange('VIEWER_SIGNUP_DATE')} AS NEW_CUR, ${inRange('VIEWER_CANCEL_DATE')} AS CAN_CUR, ${inRange('VIEWER_SIGNUP_DATE')} AS NEW_PREV, ${inRange('VIEWER_CANCEL_DATE')} AS CAN_PREV, ${active} AS ACTIVE_END, ${active} AS ACTIVE_START FROM ${VIEW}${filters.clauses.length ? ` WHERE ${filters.clauses.join(' AND ')}` : ''}`,
+    [f.from, f.to, f.from, f.to, prev.from, prev.to, prev.from, prev.to, f.to, f.to, before, before, ...filters.binds],
+  );
+  const { min } = await boundsOf(db);
+  const previousComplete = Boolean(min) && prev.from >= min;
+  const added = num(row?.NEW_CUR);
+  const cancelled = num(row?.CAN_CUR);
+  const net = added - cancelled;
+  const previousNet = num(row?.NEW_PREV) - num(row?.CAN_PREV);
+  const total = num(row?.ACTIVE_END);
+  const start = num(row?.ACTIVE_START);
+  return {
+    range: { from: f.from, to: f.to },
+    previousRange: { from: prev.from, to: prev.to },
+    previousComplete,
+    subscribers: {
+      total,
+      new: added,
+      cancelled,
+      net,
+      previousNet,
+      growthPct: start === 0 ? null : Number((((total - start) / start) * 100).toFixed(2)),
+      netChangePct: previousComplete ? pctChange(net, previousNet) : null,
+    },
+  };
+}
+
+/** New / cancelled / net subscribers per day, week or month. */
+export async function getSubscriberSeries(db, f, { kind, grain }) {
+  const kinds = kind === 'overall' ? ['new', 'cancelled'] : [kind];
+  const filters = buildFilters(f);
+  const results = await Promise.all(
+    kinds.map((k) => {
+      const col = AUDIENCE_KINDS[k];
+      return db.executeQuery(
+        `SELECT TO_VARCHAR(DATE_TRUNC('${GRAINS[grain]}', ${col}), 'YYYY-MM-DD') AS D, COUNT(DISTINCT VIEWER_ID) AS V FROM ${VIEW} WHERE ${[`${col} BETWEEN TO_DATE(?) AND TO_DATE(?)`, ...filters.clauses].join(' AND ')} GROUP BY 1 ORDER BY 1`,
+        [f.from, f.to, ...filters.binds],
+      );
+    }),
+  );
+  const sign = { new: 1, cancelled: kind === 'overall' ? -1 : 1 };
+  const byDate = new Map();
+  results.forEach((rows, i) => {
+    for (const r of rows) byDate.set(r.D, (byDate.get(r.D) ?? 0) + sign[kinds[i]] * num(r.V));
+  });
+  const dates = grain === 'day' ? eachDay(f.from, f.to) : [...byDate.keys()].sort();
+  return {
+    kind,
+    grain,
+    range: { from: f.from, to: f.to },
+    points: dates.map((date) => ({
+      date,
+      value: byDate.get(date) ?? 0,
+      ...(grain !== 'day' && (date < f.from || bucketEnd(date, grain) > f.to) && { partial: true }),
+    })),
+  };
+}
+
+// A "show" is a series (all its episodes and trailers together) or a standalone movie / live channel, so a
+// poster row lists each poster once.
+const SHOW_ID = 'COALESCE(SERIES_ID, MEDIA_ID)';
+const SHOW_TITLE = "COALESCE(NULLIF(SERIES_TITLE, 'No series'), MEDIA_TITLE)";
+const SHOW_KIND = "IFF(SERIES_ID IS NULL, MEDIA_TYPE, 'Series')";
+
+/** Shows (series, movies, live channels) ranked by a metric: the "Trending now" poster row. */
+export async function getTrending(db, f, { metric, limit }) {
+  const where = buildWhere(f);
+  const select = METRIC_KEYS.map((k) => `${METRICS[k].agg} AS ${k.toUpperCase()}`).join(', ');
+  const rows = await db.executeQuery(
+    `SELECT ${SHOW_ID} AS SHOW_ID, ${SHOW_TITLE} AS SHOW_TITLE, ${SHOW_KIND} AS KIND, GENRE, THUMBNAIL, ${select} FROM ${VIEW} WHERE ${where.sql} GROUP BY 1, 2, 3, 4, 5 ORDER BY ${metric.toUpperCase()} DESC, SHOW_ID LIMIT ${Number(limit)}`,
+    where.binds,
+  );
+  return {
+    metric,
+    range: { from: f.from, to: f.to },
+    items: rows.map((r) => ({
+      id: r.SHOW_ID,
+      title: r.SHOW_TITLE,
+      kind: r.KIND,
+      genre: r.GENRE,
+      thumbnail: r.THUMBNAIL,
+      ...Object.fromEntries(METRIC_KEYS.map((k) => [k, num(r[k.toUpperCase()])])),
+    })),
+  };
+}
+
+/** Shows that new subscribers watched first (each new subscriber counts once, for their first session). */
+export async function getTopTitlesByNewSubscribers(db, f, { limit }) {
+  const filters = buildFilters(f);
+  const where = ['VIEWER_SIGNUP_DATE BETWEEN TO_DATE(?) AND TO_DATE(?)', ...filters.clauses].join(' AND ');
+  const rows = await db.executeQuery(
+    `SELECT SHOW_ID, SHOW_TITLE, KIND, GENRE, THUMBNAIL, COUNT(*) AS N FROM (SELECT ${SHOW_ID} AS SHOW_ID, ${SHOW_TITLE} AS SHOW_TITLE, ${SHOW_KIND} AS KIND, GENRE, THUMBNAIL, ROW_NUMBER() OVER (PARTITION BY VIEWER_ID ORDER BY START_UTC_TIME, EVENT_ID) AS RN FROM ${VIEW} WHERE ${where}) WHERE RN = 1 GROUP BY 1, 2, 3, 4, 5 ORDER BY N DESC, SHOW_ID LIMIT ${Number(limit)}`,
+    [f.from, f.to, ...filters.binds],
+  );
+  return {
+    range: { from: f.from, to: f.to },
+    items: rows.map((r) => ({ id: r.SHOW_ID, title: r.SHOW_TITLE, kind: r.KIND, genre: r.GENRE, thumbnail: r.THUMBNAIL, newSubscribers: num(r.N) })),
   };
 }
 
