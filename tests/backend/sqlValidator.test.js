@@ -110,22 +110,22 @@ describe('rejects anything that is not a single read-only SELECT', () => {
 
 describe('rejects access outside the curated view', () => {
   it.each([
-    ['base fact table', 'SELECT * FROM ANALYTICS_DB.PUBLIC.FACT_STREAM_CONSUMPTION'],
-    ['backup table', 'SELECT * FROM ANALYTICS_DB.PUBLIC.FACT_STREAM_CONSUMPTION_BACKUP_20261018'],
-    ['dimension table', 'SELECT * FROM DIM_MEDIA'],
+    ['base fact table', 'SELECT * FROM ANALYTICS_DB.PUBLIC.FACT_VIEWING'],
+    ['backup table', 'SELECT * FROM ANALYTICS_DB.PUBLIC.FACT_VIEWING_BACKUP'],
+    ['dimension table', 'SELECT * FROM DIM_TITLE'],
     ['other schema', 'SELECT * FROM OTHER.V_STREAM_EVENTS'],
     ['other database', 'SELECT * FROM OTHERDB.PUBLIC.V_STREAM_EVENTS'],
     ['information schema', 'SELECT * FROM ANALYTICS_DB.INFORMATION_SCHEMA.TABLES'],
     ['snowflake db', 'SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY'],
     ['sample data', 'SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.CUSTOMER'],
-    ['union to a base table', `SELECT PLATFORM FROM ${V} UNION SELECT MEDIA_ID FROM FACT_STREAM_CONSUMPTION`],
-    ['subquery on a base table', `SELECT * FROM ${V} WHERE MEDIA_ID IN (SELECT MEDIA_ID FROM DIM_MEDIA)`],
-    ['scalar subquery', `SELECT (SELECT COUNT(*) FROM DIM_SERIES) FROM ${V}`],
-    ['CTE hiding a base table', `WITH x AS (SELECT * FROM DIM_MEDIA) SELECT * FROM x`],
-    ['comma join', `SELECT * FROM ${V}, DIM_MEDIA`],
-    ['join', `SELECT * FROM ${V} a JOIN DIM_MEDIA b ON a.MEDIA_ID = b.MEDIA_ID`],
-    ['left join', `SELECT * FROM ${V} a LEFT JOIN DIM_MEDIA b ON a.MEDIA_ID = b.MEDIA_ID`],
-    ['quoted base table', 'SELECT * FROM "FACT_STREAM_CONSUMPTION"'],
+    ['union to a base table', `SELECT PLATFORM FROM ${V} UNION SELECT MEDIA_ID FROM FACT_VIEWING`],
+    ['subquery on a base table', `SELECT * FROM ${V} WHERE MEDIA_ID IN (SELECT MEDIA_ID FROM DIM_TITLE)`],
+    ['scalar subquery', `SELECT (SELECT COUNT(*) FROM DIM_VIEWER) FROM ${V}`],
+    ['CTE hiding a base table', `WITH x AS (SELECT * FROM DIM_TITLE) SELECT * FROM x`],
+    ['comma join', `SELECT * FROM ${V}, DIM_TITLE`],
+    ['join', `SELECT * FROM ${V} a JOIN DIM_TITLE b ON a.MEDIA_ID = b.MEDIA_ID`],
+    ['left join', `SELECT * FROM ${V} a LEFT JOIN DIM_TITLE b ON a.MEDIA_ID = b.MEDIA_ID`],
+    ['quoted base table', 'SELECT * FROM "FACT_VIEWING"'],
     ['no relation at all', 'SELECT 1'],
     ['stage reference', "SELECT * FROM @mystage"],
     ['table function', 'SELECT * FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()))'],
@@ -137,8 +137,8 @@ describe('rejects access outside the curated view', () => {
   ])('%s', (_n, sql) => rejects(sql));
 
   it('does not let a look-alike CTE name unlock a base table', () => {
-    rejects(`SELECT FACT_STREAM_CONSUMPTION AS (SELECT 1 FROM ${V}) FROM FACT_STREAM_CONSUMPTION`);
-    rejects(`SELECT 1 AS (SELECT 1) FROM FACT_STREAM_CONSUMPTION`);
+    rejects(`SELECT FACT_VIEWING AS (SELECT 1 FROM ${V}) FROM FACT_VIEWING`);
+    rejects(`SELECT 1 AS (SELECT 1) FROM FACT_VIEWING`);
   });
 });
 
@@ -151,7 +151,7 @@ describe('rejects dangerous functions and syntax', () => {
     ['current_user fn', `SELECT CURRENT_USER() FROM ${V}`, 'UNKNOWN_FUNCTION'],
     ['external function', `SELECT MY_UDF(1) FROM ${V}`, 'UNKNOWN_FUNCTION'],
     ['quoted function name', `SELECT "SLEEP"(1) FROM ${V}`, 'UNKNOWN_FUNCTION'],
-    ['identifier()', `SELECT * FROM IDENTIFIER('FACT_STREAM_CONSUMPTION')`, 'FORBIDDEN_KEYWORD'],
+    ['identifier()', `SELECT * FROM IDENTIFIER('FACT_VIEWING')`, 'FORBIDDEN_KEYWORD'],
     ['select into', `SELECT * INTO x FROM ${V}`, 'FORBIDDEN_KEYWORD'],
     ['for update', `SELECT * FROM ${V} FOR UPDATE`, 'FORBIDDEN_KEYWORD'],
     ['recursive cte', `WITH RECURSIVE r AS (SELECT 1 FROM ${V}) SELECT * FROM r`, 'FORBIDDEN_KEYWORD'],
@@ -163,7 +163,7 @@ describe('rejects dangerous functions and syntax', () => {
     ['array index', `SELECT PLATFORM[0] FROM ${V}`, 'BAD_CHARACTER'],
     ['backslash escape', `SELECT 'a\\' FROM ${V}`, 'BAD_CHARACTER'],
     // Snowflake reads \' as an escaped quote, so a parser that does not would see different string boundaries.
-    ['backslash-escaped quote hiding a clause', `SELECT '\\'' UNION SELECT * FROM FACT_STREAM_CONSUMPTION WHERE 'x' FROM ${V}`, 'BAD_CHARACTER'],
+    ['backslash-escaped quote hiding a clause', `SELECT '\\'' UNION SELECT * FROM FACT_VIEWING WHERE 'x' FROM ${V}`, 'BAD_CHARACTER'],
     ['backslash inside a string literal', `SELECT 1 FROM ${V} WHERE PLATFORM = 'a\\nb'`, 'BAD_CHARACTER'],
     ['unicode whitespace (em space)', `SELECT 1 FROM ${V}`, 'BAD_CHARACTER'],
     ['non-breaking space', `SELECT 1 FROM ${V}`, 'BAD_CHARACTER'],
@@ -176,7 +176,7 @@ describe('rejects dangerous functions and syntax', () => {
 
   it('rejects obfuscation by case, whitespace and newlines', () => {
     rejects(`sElEcT *\n\tFrOm\n  dim_media`);
-    rejects(`SELECT * FROM DIM_MEDIA`, 'BAD_CHARACTER');
+    rejects(`SELECT * FROM DIM_TITLE`, 'BAD_CHARACTER');
     rejects(`SeLeCt 1 fRoM ${V}  ;  dRoP tAbLe x`);
   });
 

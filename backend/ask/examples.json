@@ -38,5 +38,21 @@
   {
     "question": "What is the ad revenue per 1000 impressions in the US versus India?",
     "sql": "SELECT COUNTRY_NAME, 1000 * SUM(GROSS_AD_REVENUE) / NULLIF(SUM(AD_IMPRESSIONS), 0) AS cpm FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS WHERE COUNTRY_CODE IN ('US', 'IN') GROUP BY COUNTRY_NAME"
+  },
+  {
+    "question": "Which genre has the best completion rate?",
+    "sql": "SELECT GENRE, ROUND(AVG(COMPLETION_PCT), 1) AS avg_completion_pct FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS GROUP BY GENRE ORDER BY avg_completion_pct DESC"
+  },
+  {
+    "question": "Top 5 networks by watch hours.",
+    "sql": "SELECT NETWORK_NAME, SUM(VIEWING_MINUTES) / 60 AS watch_hours FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS GROUP BY NETWORK_NAME ORDER BY watch_hours DESC LIMIT 5"
+  },
+  {
+    "question": "How many new subscribers joined each month?",
+    "sql": "SELECT DATE_TRUNC('month', VIEWER_SIGNUP_DATE) AS month, COUNT(DISTINCT VIEWER_ID) AS new_subscribers FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS WHERE VIEWER_SIGNUP_DATE >= (SELECT MIN(EVENT_DATE) FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS) GROUP BY month ORDER BY month"
+  },
+  {
+    "question": "How many subscribers cancelled in the last 30 days of data?",
+    "sql": "SELECT COUNT(DISTINCT VIEWER_ID) AS cancelled_subscribers FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS WHERE VIEWER_CANCEL_DATE > DATEADD('day', -30, (SELECT MAX(EVENT_DATE) FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS))"
   }
 ]

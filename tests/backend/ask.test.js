@@ -50,7 +50,7 @@ describe('POST /api/ask', () => {
   });
 
   it('returns 422 and never queries when the model returns unsafe SQL', async () => {
-    const { app, dataCalls } = setup({ reply: 'DROP TABLE ANALYTICS_DB.PUBLIC.FACT_STREAM_CONSUMPTION' });
+    const { app, dataCalls } = setup({ reply: 'DROP TABLE ANALYTICS_DB.PUBLIC.FACT_VIEWING' });
     const res = await post(app, { question: 'delete everything' });
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe('QUERY_FAILED');

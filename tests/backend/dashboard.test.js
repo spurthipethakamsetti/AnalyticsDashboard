@@ -119,7 +119,7 @@ describe('GET /api/filters and search', () => {
 });
 
 describe('security', () => {
-  const attacks = ["x' OR '1'='1", "'; DROP TABLE FACT_STREAM_CONSUMPTION; --", '" UNION SELECT * FROM DIM_MEDIA --', '${process.env.HOME}'];
+  const attacks = ["x' OR '1'='1", "'; DROP TABLE FACT_VIEWING; --", '" UNION SELECT * FROM DIM_TITLE --', '${process.env.HOME}'];
 
   it.each(attacks)('never places filter value %s into SQL text', async (attack) => {
     const db = makeDb(() => []);
@@ -136,7 +136,7 @@ describe('security', () => {
 
   it.each([
     '/api/timeseries?metric=views;DROP',
-    '/api/breakdown?by=PLATFORM%20FROM%20DIM_MEDIA--',
+    '/api/breakdown?by=PLATFORM%20FROM%20DIM_TITLE--',
     '/api/timeseries?grain=day;--',
     '/api/kpis?from=2026-10-01%27--',
     '/api/top-titles?limit=1;DROP',
@@ -153,7 +153,7 @@ describe('security', () => {
     for (const u of ['/api/filters', '/api/kpis', '/api/timeseries', '/api/breakdown?by=series', '/api/top-titles', '/api/search/titles?q=a']) await get(db, u);
     for (const c of db.calls) {
       expect(c.sql).toContain('V_STREAM_EVENTS');
-      expect(c.sql).not.toMatch(/FACT_STREAM_CONSUMPTION|DIM_MEDIA|DIM_SERIES/);
+      expect(c.sql).not.toMatch(/FACT_VIEWING|DIM_TITLE|DIM_VIEWER/);
     }
   });
 });

@@ -11,10 +11,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 describe('semantic files', () => {
   it('describe exactly the columns of the real view (database-setup/01_views.sql)', () => {
     const sql = readFileSync(join(root, 'database-setup', '01_views.sql'), 'utf8');
-    const select = sql.slice(sql.search(/^SELECT\s*$/m), sql.indexOf('FROM ANALYTICS_DB.PUBLIC.FACT_STREAM_CONSUMPTION'));
+    const select = sql.slice(sql.search(/^SELECT\s*$/m), sql.indexOf('FROM ANALYTICS_DB.PUBLIC.FACT_VIEWING'));
     const viewColumns = [...select.matchAll(/\bAS\s+([A-Z_]+)\s*,?\s*$/gm)].map((m) => m[1]);
     const documented = loadSemantic().schema.columns.map((c) => c.name);
-    expect(viewColumns.length).toBe(17);
+    expect(viewColumns.length).toBe(26);
     expect(documented).toEqual(viewColumns);
   });
 

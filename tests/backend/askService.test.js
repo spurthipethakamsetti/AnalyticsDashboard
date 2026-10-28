@@ -66,11 +66,11 @@ describe('ask: happy path', () => {
 
 describe('ask: unsafe model output never reaches Snowflake', () => {
   const attacks = [
-    'DROP TABLE ANALYTICS_DB.PUBLIC.FACT_STREAM_CONSUMPTION',
+    'DROP TABLE ANALYTICS_DB.PUBLIC.FACT_VIEWING',
     `SELECT * FROM ${V}; DROP TABLE x`,
-    'SELECT * FROM ANALYTICS_DB.PUBLIC.FACT_STREAM_CONSUMPTION',
-    'SELECT * FROM ANALYTICS_DB.PUBLIC.FACT_STREAM_CONSUMPTION_BACKUP_20261018',
-    `SELECT * FROM ${V} UNION SELECT * FROM DIM_MEDIA`,
+    'SELECT * FROM ANALYTICS_DB.PUBLIC.FACT_VIEWING',
+    'SELECT * FROM ANALYTICS_DB.PUBLIC.FACT_VIEWING_BACKUP',
+    `SELECT * FROM ${V} UNION SELECT * FROM DIM_TITLE`,
     'SELECT * FROM ANALYTICS_DB.INFORMATION_SCHEMA.TABLES',
     `SELECT SYSTEM$WAIT(1000) FROM ${V}`,
     `SELECT 1 FROM ${V} -- hidden`,
@@ -98,12 +98,12 @@ describe('ask: unsafe model output never reaches Snowflake', () => {
 
   it('recovers when the correction is safe, and tells the model why the first try failed', async () => {
     const db = fakeDb();
-    const llm = fakeLlm('SELECT * FROM DIM_MEDIA', `SELECT COUNT(*) AS views FROM ${V}`);
+    const llm = fakeLlm('SELECT * FROM DIM_TITLE', `SELECT COUNT(*) AS views FROM ${V}`);
     const out = await service(llm, db).ask('views');
     expect(out.rowCount).toBe(1);
     expect(db.executeQuery).toHaveBeenCalledTimes(1);
     const retryUser = llm.complete.mock.calls[1][0].user;
-    expect(retryUser).toContain('Previous SQL: SELECT * FROM DIM_MEDIA');
+    expect(retryUser).toContain('Previous SQL: SELECT * FROM DIM_TITLE');
     expect(retryUser).toContain('is not allowed');
   });
 });

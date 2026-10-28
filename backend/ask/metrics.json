@@ -6,5 +6,6 @@
   { "name": "Ad impressions", "synonyms": ["impressions", "ads shown"], "sql": "SUM(AD_IMPRESSIONS)", "description": "Total ads shown." },
   { "name": "Gross ad revenue", "synonyms": ["revenue", "ad revenue", "earnings"], "sql": "SUM(GROSS_AD_REVENUE)", "description": "Total gross ad revenue in US dollars." },
   { "name": "Average minutes per view", "synonyms": ["average watch time", "avg view duration"], "sql": "SUM(VIEWING_MINUTES) / NULLIF(COUNT(*), 0)", "description": "Mean minutes per streaming event." },
+  { "name": "Completion rate", "synonyms": ["average completion", "percent watched", "finish rate"], "sql": "AVG(COMPLETION_PCT)", "description": "Average percent of a title watched per session." },
   { "name": "Revenue per 1000 impressions (CPM)", "synonyms": ["cpm", "rpm"], "sql": "1000 * SUM(GROSS_AD_REVENUE) / NULLIF(SUM(AD_IMPRESSIONS), 0)", "description": "Gross ad revenue per thousand ad impressions." }
 ]

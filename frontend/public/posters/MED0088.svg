@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" role="img" aria-label="Born to Bowl poster">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0.5" y2="1"><stop offset="0" stop-color="#b45309"/><stop offset="1" stop-color="#f6c445"/></linearGradient>
+<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></linearGradient></defs>
+<rect width="400" height="600" fill="url(#g)"/>
+<circle cx="313" cy="146" r="150" fill="#fff" opacity=".10"/><circle cx="87" cy="476" r="190" fill="#000" opacity=".12"/>
+<rect width="400" height="600" fill="url(#s)"/>
+<text x="200" y="302" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="46" fill="#fff" stroke="rgba(0,0,0,.25)" stroke-width="1">BORN TO</text><text x="200" y="358" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="46" fill="#fff" stroke="rgba(0,0,0,.25)" stroke-width="1">BOWL</text>
+<rect x="120" y="520" width="160" height="34" rx="17" fill="rgba(0,0,0,.35)"/>
+<text x="200" y="543" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="700" letter-spacing="2" fill="#fff">COMEDY</text>
+</svg>

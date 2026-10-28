@@ -4,7 +4,8 @@ React (Vite) -> Express -> Redis cache -> Snowflake, plus LLM text-to-SQL ("Ask"
 ## Layout
 - `frontend/{components,helpers}` React + Recharts, URL-synced filter state. `backend/{routes,data,ask,middleware,scripts}`. `tests/{backend,frontend,e2e}`. Each folder has a README.md saying what it holds.
 - `backend/ask/*.json` (schema, metrics, examples) is what the LLM is told. Never put row data in it.
-- `database-setup/*.sql`: run as admin in order 05 (optional mock data), 01 (view), 02 (role), 04 (service user); 03 and 06 verify.
+- `database-setup/*.sql`: run as admin in order 05a + 05b (mock OTT data), 01 (view), 02 (role), 04 (service user); 03 and 06 verify. Run SQL with `snow sql -c analytics -f <file>` (admin) and `-c app_svc` (limited user). `build-titles.mjs` regenerates `05a_titles.sql` and the posters.
+- Snowflake tables: `DIM_TITLE`, `DIM_VIEWER`, `FACT_VIEWING`, view `V_STREAM_EVENTS` (26 columns incl. GENRE, NETWORK_NAME, THUMBNAIL, COMPLETION_PCT, VIEWER_SIGNUP_DATE/CANCEL_DATE). The old mock tables were dropped on purpose.
 - `tests/e2e/` hermetic harness (fake DB + fake model), browser and security suites, `npm run shot` screenshot tool.
 - npm workspaces (`backend`, `frontend` folders; package names stay `server`, `client` for `-w`); Node 20+. API `127.0.0.1:3001`, UI `localhost:5173`.
   Redis: `docker compose -f backend/docker-compose.yml up -d redis` (optional, the API fails open without it). Server loads `../.env` via `--env-file`.

@@ -34,7 +34,7 @@ The main idea: never trust user input or LLM output. Only allowlists, bind varia
 - Filter state and URL: `frontend/helpers/filters.js`
 - Tabs, breakdown list, metrics per tab: `frontend/helpers/dims.js`
 - Colors and theme: `frontend/styles.css`
-- DB scripts: `database-setup/*.sql`. Run as admin in this order: 05 (optional mock data), 01 (view), 02 (role), 04 (service user). 03 and 06 are checks.
+- DB scripts: `database-setup/*.sql`. Run as admin in this order: 05a + 05b (mock OTT data), 01 (view), 02 (role), 04 (service user). 03 and 06 are checks (run SQL with `snow sql -c analytics -f <file>`).
 
 ## Commands
 

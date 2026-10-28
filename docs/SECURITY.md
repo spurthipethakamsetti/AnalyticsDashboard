@@ -33,5 +33,5 @@ Scope: a **local-only** analytics app over mock data. Review date: 2026-10-18.
 - **Rate limiting is in-memory and per process** (keyed by IP). Use a shared limiter if the API is ever run as multiple instances.
 - **Dev-tooling advisories.** `npm audit` reports 6 issues, all in test/build tooling (vitest and esbuild); production dependencies have 0. Upgrading to vitest 5 and vite 8 was tried and broke the jsdom test workers, so it was rolled back. Revisit when those tools stabilise; the esbuild advisory only affects the Vite dev server.
 - **Logs contain the question text and generated SQL** (never result rows) for audit. Treat logs as sensitive if questions might contain personal data.
-- **Mock data.** `FACT_STREAM_CONSUMPTION_BACKUP_20261018` remains in the database (the service user cannot read it) and can be dropped.
+- **Mock data.** The old mock tables (including the 2026-10-18 backup) were dropped when the OTT mock data was rebuilt. Only `DIM_TITLE`, `DIM_VIEWER`, `FACT_VIEWING` and the view `V_STREAM_EVENTS` remain; the service user can read the view only.
 - **Keys shared in chat.** Any API key pasted into a chat or ticket should be rotated afterwards.

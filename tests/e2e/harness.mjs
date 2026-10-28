@@ -104,7 +104,7 @@ function fakeComplete(state) {
     const q = user.toLowerCase();
     let text;
     if (state.llmOverride) text = state.llmOverride(user);
-    else if (/drop|delete|hack/.test(q)) text = 'DROP TABLE ANALYTICS_DB.PUBLIC.FACT_STREAM_CONSUMPTION';
+    else if (/drop|delete|hack/.test(q)) text = 'DROP TABLE ANALYTICS_DB.PUBLIC.FACT_VIEWING';
     else if (/weather/.test(q)) text = 'CANNOT_ANSWER';
     else if (/daily|per day/.test(q)) text = 'SELECT EVENT_DATE, COUNT(*) AS views FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS GROUP BY EVENT_DATE ORDER BY EVENT_DATE';
     else if (/country|countries|revenue/.test(q)) text = 'SELECT COUNTRY_NAME, SUM(GROSS_AD_REVENUE) AS ad_revenue FROM ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS GROUP BY COUNTRY_NAME ORDER BY ad_revenue DESC LIMIT 3';
