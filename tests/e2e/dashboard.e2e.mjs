@@ -63,6 +63,7 @@ describe('dashboard', () => {
     expect(await page.locator('section[aria-label="Trending now"] .rail-card').count()).toBe(4); // poster rail
     expect(await page.locator('section[aria-label="Trending now"] .poster').count()).toBe(4);
     expect(await page.title()).toBe('Media Analytics');
+    expect(await page.getByRole('heading', { name: 'Media Analytics', level: 1 }).count()).toBe(1); // header matches the tab title
     expect(problems).toEqual([]);
     await ctx.close();
   });

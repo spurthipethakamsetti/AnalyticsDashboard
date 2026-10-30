@@ -51,7 +51,7 @@ export default function App() {
   const toggle = (key) => (v) => actions.toggle(key, v);
   const header = (
     <div className="topbar">
-      <h1>OTT Insights</h1>
+      <h1>Media Analytics</h1>
       <div className="topbar-right">
         <span className="sub">{bounds ? `Data: ${formatRange(bounds.min, bounds.max)}` : 'Loading…'}</span>
         <ThemeToggle />
