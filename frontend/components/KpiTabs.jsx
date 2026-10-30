@@ -1,4 +1,4 @@
-import { METRICS, formatCompact, formatDelta, formatFull, formatSigned } from '../helpers/format.js';
+import { METRICS, formatCompact, formatDelta, formatFull, formatRange, formatSigned } from '../helpers/format.js';
 import { KPI_LABELS } from '../helpers/dims.js';
 
 function Delta({ pct, complete }) {
@@ -69,5 +69,35 @@ export function KpiTabs({ data, audience, metric, onSelect, loading, keys }) {
         );
       })}
     </div>
+  );
+}
+
+/** "What changed": the three biggest moves against the previous period (always including the worst decline), in words, for readers who skip the charts. */
+export function WhatChanged({ data, audience, keys }) {
+  const ranked = keys
+    .map((key) => ({ key, ...card(key, data, audience) }))
+    .filter((c) => c.ready && c.pct !== null && c.pct !== undefined)
+    .sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
+  // Always show the biggest decline, even when three larger gains would otherwise fill the strip.
+  const worst = ranked.find((c) => c.pct < 0);
+  const top = ranked.slice(0, 3);
+  const moves = worst && !top.includes(worst) ? [...top.slice(0, 2), worst] : top;
+  if (moves.length === 0) return null;
+  const prev = data?.previousRange ?? audience?.previousRange;
+  return (
+    <section className="changes" aria-label="What changed">
+      <h3>What changed{prev && <span className="hint"> vs {formatRange(prev.from, prev.to)}</span>}</h3>
+      <ul>
+        {moves.map((m) => {
+          const up = m.pct >= 0;
+          return (
+            <li key={m.key} className={up ? 'up' : 'down'}>
+              <span aria-hidden="true">{up ? '▲' : '▼'}</span>{' '}
+              {KPI_LABELS[m.key] ?? m.key} {up ? 'up' : 'down'} {formatDelta(m.pct)} to {m.value}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

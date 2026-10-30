@@ -58,6 +58,8 @@ describe('dashboard', () => {
     expect(await page.getByRole('heading', { name: 'All content' }).count()).toBe(1);
     expect(await page.locator('.drawer').isVisible()).toBe(false); // the assistant is closed until asked for
     expect(await page.getByText(/synthetic/i).count()).toBe(0);
+    expect(await page.locator('section[aria-label="What changed"] li').count()).toBe(3); // the strip: three biggest moves
+    expect(await page.locator('section[aria-label="What changed"] li').first().textContent()).toContain('Net subscribers up 40'); // 2,100 vs 1,500
     expect(await page.locator('section[aria-label="Trending now"] .rail-card').count()).toBe(4); // poster rail
     expect(await page.locator('section[aria-label="Trending now"] .poster').count()).toBe(4);
     expect(await page.title()).toBe('Media Analytics');

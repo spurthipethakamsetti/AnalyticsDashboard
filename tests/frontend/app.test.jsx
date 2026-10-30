@@ -157,6 +157,31 @@ describe('App: tabs', () => {
     expect(await screen.findByText('Title One')).toBeTruthy();
   });
 
+  it('Overview opens with a "What changed" strip of the biggest moves, and hides it when nothing can be compared', async () => {
+    render(<App />);
+    const strip = await screen.findByLabelText('What changed');
+    const lines = strip.querySelectorAll('li');
+    expect(lines.length).toBe(3);
+    expect(strip.textContent).toContain('Views up 100% to 1M'); // every mocked KPI doubled; ties keep card order
+    cleanup();
+
+    const saved = [RESPONSES['/api/kpis'], RESPONSES['/api/audience']];
+    try {
+      // A small decline must still be shown, even though three bigger gains would fill the strip.
+      RESPONSES['/api/audience'] = { ...saved[1], subscribers: { ...saved[1].subscribers, netChangePct: -3 } };
+      render(<App />);
+      expect((await screen.findByLabelText('What changed')).textContent).toContain('Net subscribers down 3.0%');
+      cleanup();
+      RESPONSES['/api/kpis'] = { previousComplete: false, kpis: Object.fromEntries(Object.entries(saved[0].kpis).map(([k, v]) => [k, { ...v, changePct: null }])) };
+      RESPONSES['/api/audience'] = { ...saved[1], previousComplete: false, subscribers: { ...saved[1].subscribers, netChangePct: null } };
+      render(<App />);
+      await screen.findByText('1M');
+      expect(screen.queryByLabelText('What changed')).toBeNull();
+    } finally {
+      [RESPONSES['/api/kpis'], RESPONSES['/api/audience']] = saved;
+    }
+  });
+
   it('has a Revenue tab for owners: top earning titles, revenue per viewer, and an ad-revenue-only note', async () => {
     render(<App />);
     await screen.findByText('1M');

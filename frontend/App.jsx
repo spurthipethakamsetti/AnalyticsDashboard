@@ -3,7 +3,7 @@ import { TABS, filterParams, resolveRange, useFilters } from './helpers/filters.
 import { PILL_LABELS, TAB_METRICS, apiMetric } from './helpers/dims.js';
 import { formatRange } from './helpers/format.js';
 import { FilterBar } from './components/FilterBar.jsx';
-import { KpiTabs } from './components/KpiTabs.jsx';
+import { KpiTabs, WhatChanged } from './components/KpiTabs.jsx';
 import { TimeSeriesPanel } from './components/TimeSeriesPanel.jsx';
 import { GrowthPanel } from './components/GrowthPanel.jsx';
 import { BreakdownPanel } from './components/BreakdownPanel.jsx';
@@ -87,6 +87,7 @@ export default function App() {
       {filters.tab === 'overview' && (
         <>
           {sectionHead('All content')}
+          <WhatChanged data={kpis.data} audience={audience.data} keys={allowed} />
           <TrendingRail params={params} metric={metric} lists={filters.lists} onToggle={actions.toggle} onReset={actions.clear} enabled={ready} />
           <KpiTabs data={kpis.data} audience={audience.data} metric={metric} onSelect={actions.setMetric} loading={kpis.loading || audience.loading} keys={allowed} />
           {retry(kpis)}
