@@ -195,6 +195,9 @@ describe('tabs and Advanced mode', () => {
       expect(page.url()).toContain(`tab=${name.toLowerCase()}`);
     }
     expect(await page.getByRole('tab', { name: 'Revenue per viewer' }).count()).toBe(1); // owner card on the Revenue tab
+    await page.getByRole('tab', { name: 'Content', exact: true }).click();
+    await settle(page);
+    expect(await page.locator('section[aria-label="Top performers"] .rail-card').count()).toBe(4); // poster rail above the list
     expect(problems).toEqual([]);
     await ctx.close();
   });

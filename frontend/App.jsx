@@ -105,6 +105,7 @@ export default function App() {
         <>
           {sectionHead('All content')}
           <Pills items={SORT_PILLS} active={metric} onSelect={actions.setMetric} label="Sort by" />
+          <TrendingRail title="Top performers" params={params} metric={metric} lists={filters.lists} onToggle={actions.toggle} onReset={actions.clear} enabled={ready} />
           <ContentList params={params} sort={metric} now={range?.to} selected={filters.lists.title} onToggle={toggle('title')} onReset={actions.clear} enabled={ready} />
           <div className="grid-2">
             {bars('Genre', 'genre', 'genre')}

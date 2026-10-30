@@ -203,6 +203,11 @@ describe('App: tabs', () => {
     expect(await screen.findByText('Title One')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Content' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('button', { name: 'Latest' })).toBeTruthy(); // sort pills
+    expect(await screen.findByLabelText('Top performers')).toBeTruthy(); // poster rail above the list
+    fireEvent.click(screen.getByRole('button', { name: 'Revenue' }));
+    await waitFor(() => expect(urls().some((u) => u.startsWith('/api/trending') && u.includes('metric=revenue'))).toBe(true)); // the rail follows the sort
+    fireEvent.click(screen.getByRole('button', { name: 'Latest' }));
+    await waitFor(() => expect(urls().filter((u) => u.startsWith('/api/trending') && u.includes('metric=views')).length).toBeGreaterThan(0)); // "latest" has no ranking, so the rail shows views
     fireEvent.click(screen.getByRole('button', { name: 'Latest' }));
     await waitFor(() => expect(urls().some((u) => u.startsWith('/api/top-titles') && u.includes('metric=latest'))).toBe(true));
   });

@@ -26,6 +26,8 @@ function PosterRail({ title, hint, query, items, stat, ranked = false, isSelecte
   );
 }
 
+const STAT_UNIT = { views: ' views', viewers: ' viewers', minutes: ' h', impressions: ' ads' };
+
 // A series filters by its series title; a movie or live channel filters by its own title.
 const filterOf = (item) => (item.kind === 'Series' ? 'series' : 'title');
 
@@ -42,7 +44,7 @@ export function TrendingRail({ params, metric, lists, onToggle, onReset, enabled
       query={query}
       items={items}
       ranked
-      stat={(it) => `${it.genre} · ${formatCompact(m, it[m])} ${m === 'views' ? 'views' : ''}`.trim()}
+      stat={(it) => `${it.genre} · ${formatCompact(m, it[m])}${STAT_UNIT[m] ?? ''}`}
       isSelected={(it) => lists[filterOf(it)].includes(it.title)}
       onPick={(it) => onToggle(filterOf(it), it.title)}
       onReset={onReset}

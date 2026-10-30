@@ -315,12 +315,12 @@ tr.total td { background: var(--ghost); }
 
 .content-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .content-row {
-  display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 12px 6px;
+  display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; padding: 12px 6px;
   border: 0; border-bottom: 1px solid var(--grid); background: none; text-align: left; border-radius: 0;
 }
 .content-row:hover { background: var(--ghost); }
 .content-row[aria-pressed='true'] { background: var(--ghost); box-shadow: inset 3px 0 0 var(--series-1); }
-.content-row .thumb { width: 56px; height: 84px; border-radius: 8px; }
+.content-row .thumb { width: 72px; height: 108px; border-radius: 8px; }
 .content-main { display: grid; gap: 3px; min-width: 0; }
 .content-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .content-meta { color: var(--text-muted); font-size: 12.5px; }
