@@ -1,6 +1,6 @@
 # Media analytics dashboard
 
-A YouTube Studio-style analytics dashboard over media streaming data in Snowflake, with a natural-language
+An Instagram Insights-style analytics dashboard for OTT owners and management, over media streaming data in Snowflake, with a natural-language
 "Ask" box that turns plain questions into validated, read-only SQL.
 
 ```
