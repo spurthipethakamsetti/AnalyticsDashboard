@@ -20,10 +20,11 @@ export const TAB_METRICS = {
   overview: ['views', 'minutes', 'viewers', 'subscribers', 'revenue', 'completion'],
   content: ['latest', 'views', 'viewers', 'minutes', 'completion', 'revenue'],
   audience: ['subscribers'],
+  revenue: ['revenue', 'impressions', 'revenuePerViewer'],
 };
 
-export const KPI_LABELS = { views: 'Views', minutes: 'Watch time', viewers: 'Viewers', subscribers: 'Net subscribers', impressions: 'Ad impressions', revenue: 'Ad revenue', completion: 'Completion' };
+export const KPI_LABELS = { views: 'Views', minutes: 'Watch time', viewers: 'Viewers', subscribers: 'Net subscribers', impressions: 'Ad impressions', revenue: 'Ad revenue', completion: 'Completion', revenuePerViewer: 'Revenue per viewer' };
 export const PILL_LABELS = { latest: 'Latest', views: 'Views', viewers: 'Viewers', minutes: 'Watch time', completion: 'Completion', revenue: 'Revenue' };
 
 /** Metrics the breakdown / trending APIs understand (anything else falls back to views). */
-export const apiMetric = (metric) => (['views', 'minutes', 'viewers', 'impressions', 'revenue', 'completion'].includes(metric) ? metric : 'views');
+export const apiMetric = (metric) => (metric === 'revenuePerViewer' ? 'revenue' : ['views', 'minutes', 'viewers', 'impressions', 'revenue', 'completion'].includes(metric) ? metric : 'views');

@@ -9,7 +9,7 @@ export const PRESETS = [
   { id: '90', label: 'Last 90 days', days: 90 },
   { id: 'all', label: 'All data', days: null },
 ];
-const METRIC_KEYS = ['views', 'minutes', 'viewers', 'impressions', 'revenue', 'completion', 'subscribers', 'latest'];
+const METRIC_KEYS = ['views', 'minutes', 'viewers', 'impressions', 'revenue', 'completion', 'subscribers', 'latest', 'revenuePerViewer'];
 const GROWTH_KEYS = ['overall', 'new', 'cancelled'];
 const GRAINS = ['day', 'week', 'month'];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -18,6 +18,7 @@ export const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'content', label: 'Content' },
   { id: 'audience', label: 'Audience' },
+  { id: 'revenue', label: 'Revenue' },
 ];
 const ADV_KEYS = ['platform', 'country', 'genre', 'network', 'media_type', 'streaming_type', 'access_type', 'series', 'title'];
 

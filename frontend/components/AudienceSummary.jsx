@@ -16,7 +16,7 @@ export function AudienceSummary({ query }) {
           {formatDelta(pct)} over this period
         </div>
       )}
-      {s && <div className="hint">{formatSigned(s.new)} new · {formatSigned(-s.cancelled)} cancelled</div>}
+      {s && <div className="hint">{formatSigned(s.new)} new · {formatSigned(-s.cancelled)} cancelled{s.churnPct !== null && s.churnPct !== undefined && ` · ${s.churnPct.toFixed(1)}% churn`}</div>}
       {query.error && <div className="hint" role="alert">{query.error.message} <button type="button" className="btn" onClick={query.reload}>Try again</button></div>}
     </section>
   );

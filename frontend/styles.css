@@ -222,7 +222,7 @@ details.data-table summary { cursor: pointer; color: var(--text-2); }
 /* Top bar, tabs, headline */
 .topbar-right { display: flex; align-items: center; gap: 12px; }
 .icon-btn { padding: 4px 10px; min-width: 34px; justify-content: center; }
-.tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--border); }
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-bottom: 1px solid var(--border); }
 .tab { border: 0; background: none; padding: 12px 8px; color: var(--text-muted); font-size: 15px; border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .tab:hover { color: var(--text); }
 .tab[aria-selected='true'] { color: var(--text); font-weight: 700; border-bottom-color: var(--text); }

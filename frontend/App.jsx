@@ -31,8 +31,8 @@ export default function App() {
   const allowed = TAB_METRICS[filters.tab];
   const metric = allowed.includes(filters.metric) ? filters.metric : allowed[0];
   const api = apiMetric(metric); // what the breakdown APIs can aggregate (subscribers / latest fall back to views)
-  const kpis = useApi('/api/kpis', params, { enabled: ready && !filters.adv && filters.tab === 'overview' });
-  const audience = useApi('/api/audience', params, { enabled: ready && !filters.adv && filters.tab !== 'content' });
+  const kpis = useApi('/api/kpis', params, { enabled: ready && !filters.adv && ['overview', 'revenue'].includes(filters.tab) });
+  const audience = useApi('/api/audience', params, { enabled: ready && !filters.adv && ['overview', 'audience'].includes(filters.tab) });
 
   if (options.error) {
     return (
@@ -123,6 +123,23 @@ export default function App() {
             {bars('Plan', 'access_type', 'accessType', { metric: 'viewers' })}
             {bars('Genre', 'genre', 'genre', { metric: 'viewers' })}
           </div>
+        </>
+      )}
+
+      {filters.tab === 'revenue' && (
+        <>
+          {sectionHead('Revenue')}
+          <TrendingRail title="Top earning titles" params={params} metric="revenue" lists={filters.lists} onToggle={actions.toggle} onReset={actions.clear} enabled={ready} />
+          <KpiTabs data={kpis.data} metric={metric} onSelect={actions.setMetric} loading={kpis.loading} keys={allowed} />
+          {retry(kpis)}
+          <TimeSeriesPanel params={params} metric={api} grain={filters.grain} onGrain={actions.setGrain} onReset={actions.clear} enabled={ready} />
+          <div className="grid-2">
+            {bars('Country', 'country', 'country', { metric: 'revenue' })}
+            {donut('Platform', 'platform', 'platform', 'Ad revenue by platform', 'revenue')}
+            {bars('Genre', 'genre', 'genre', { metric: 'revenue' })}
+            {bars('Network', 'network', 'network', { metric: 'revenue' })}
+          </div>
+          <p className="hint">Revenue here is ad revenue only. Subscription fees are not in the data.</p>
         </>
       )}
 

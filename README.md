@@ -39,7 +39,7 @@ Browser (React + Recharts)  ──►  Express API  ──►  Redis (response c
    ```
 
 ## Using it
-- **Tabs:** Overview (trending poster rail, KPI cards, chart, views by content type, platform donut), Content (poster list with Latest / Views / Viewers / Watch time / Completion / Revenue sorting, genre and network bars), Audience (subscribers and growth, new / cancelled, posters new subscribers watched first, country, device, plan and genre).
+- **Tabs:** Overview (trending poster rail, KPI cards, chart, views by content type, platform donut), Content (poster list with Latest / Views / Viewers / Watch time / Completion / Revenue sorting, genre and network bars), Audience (subscribers, growth and churn %, new / cancelled, posters new subscribers watched first, country, device, plan and genre), Revenue (top earning titles, ad revenue / impressions / revenue per viewer cards, revenue over time, by country, platform, genre and network; ad revenue only, there is no subscription fee data).
 - **KPI cards are tabs.** Click one (Views, Watch time, Viewers, Net subscribers, Ad revenue, Completion) to switch the main chart. **Click any poster, bar, donut row or content row to filter**; chips show and remove filters.
   The URL holds the whole view, so you can share or reload it. Date presets count back from the last day of data.
 - **See more** opens **Advanced mode**: pick a breakdown and metrics, use every filter, switch chart type, tick rows to filter, download CSV.

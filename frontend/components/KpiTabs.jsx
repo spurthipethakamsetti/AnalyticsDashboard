@@ -25,6 +25,21 @@ function card(key, data, audience) {
     const s = audience?.subscribers;
     return { value: s ? formatSigned(s.net) : '—', full: s ? `${formatFull('views', s.new)} new, ${formatFull('views', s.cancelled)} cancelled` : undefined, pct: s?.netChangePct, complete: audience?.previousComplete, ready: Boolean(s) };
   }
+  if (key === 'revenuePerViewer') {
+    // Derived from the revenue and viewers KPIs, so it needs no API of its own.
+    const rev = data?.kpis?.revenue;
+    const viewers = data?.kpis?.viewers;
+    const ready = Boolean(rev && viewers && viewers.value > 0);
+    const value = ready ? rev.value / viewers.value : 0;
+    const previous = ready && viewers.previous > 0 ? rev.previous / viewers.previous : 0;
+    return {
+      value: ready ? formatCompact('revenue', value) : '—',
+      full: ready ? `${formatFull('revenue', rev.value)} ad revenue across ${formatFull('views', viewers.value)} viewers` : undefined,
+      pct: data?.previousComplete && previous > 0 ? Number((((value - previous) / previous) * 100).toFixed(2)) : null,
+      complete: data?.previousComplete,
+      ready,
+    };
+  }
   const k = data?.kpis?.[key];
   const unit = METRICS.find((m) => m.key === key)?.unit === 'h' ? 'h' : '';
   return { value: k ? `${formatCompact(key, k.value)}${unit}` : '—', full: k ? formatFull(key, k.value) : undefined, pct: k?.changePct, complete: data?.previousComplete, ready: Boolean(k) };

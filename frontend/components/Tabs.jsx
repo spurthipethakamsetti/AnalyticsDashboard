@@ -1,4 +1,4 @@
-/** Section tabs (Overview, Content, Audience). The active tab lives in the URL. */
+/** Section tabs (Overview, Content, Audience, Revenue). The active tab lives in the URL. */
 export function Tabs({ tabs, active, onSelect }) {
   return (
     <div className="tabs" role="tablist" aria-label="Sections">

@@ -30,14 +30,14 @@ function PosterRail({ title, hint, query, items, stat, ranked = false, isSelecte
 const filterOf = (item) => (item.kind === 'Series' ? 'series' : 'title');
 
 /** "Trending now": the top shows and movies for the chosen metric. */
-export function TrendingRail({ params, metric, lists, onToggle, onReset, enabled }) {
+export function TrendingRail({ params, metric, lists, onToggle, onReset, enabled, title = 'Trending now' }) {
   const { title: _t, series: _s, ...rest } = params ?? {};
   const m = apiMetric(metric);
   const query = useApi('/api/trending', { ...rest, metric: m, limit: 10 }, { enabled });
   const items = query.data?.items ?? [];
   return (
     <PosterRail
-      title="Trending now"
+      title={title}
       hint={`Top shows and movies by ${metricLabel(m).toLowerCase()}`}
       query={query}
       items={items}

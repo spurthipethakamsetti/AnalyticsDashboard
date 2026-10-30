@@ -186,13 +186,13 @@ describe('dashboard', () => {
 describe('tabs and Advanced mode', () => {
   it('switches sections and keeps them in the URL', async () => {
     const { page, ctx, problems } = await open();
-    for (const [name, probe] of [['Content', 'section[aria-label="Genre"]'], ['Audience', 'section[aria-label="Country"]']]) {
+    for (const [name, probe] of [['Content', 'section[aria-label="Genre"]'], ['Audience', 'section[aria-label="Country"]'], ['Revenue', 'section[aria-label="Network"]']]) {
       await page.getByRole('tab', { name, exact: true }).click();
       await settle(page);
       await page.locator(probe).waitFor();
       expect(page.url()).toContain(`tab=${name.toLowerCase()}`);
     }
-    expect(await page.getByRole('tab', { name: 'Revenue', exact: true }).count()).toBe(0); // only Overview, Content, Audience
+    expect(await page.getByRole('tab', { name: 'Revenue per viewer' }).count()).toBe(1); // owner card on the Revenue tab
     expect(problems).toEqual([]);
     await ctx.close();
   });

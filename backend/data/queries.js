@@ -183,6 +183,8 @@ export async function getAudience(db, f) {
       cancelled,
       net,
       previousNet,
+      start,
+      churnPct: start === 0 ? null : Number(((cancelled / start) * 100).toFixed(2)),
       growthPct: start === 0 ? null : Number((((total - start) / start) * 100).toFixed(2)),
       netChangePct: previousComplete ? pctChange(net, previousNet) : null,
     },

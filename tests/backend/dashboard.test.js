@@ -135,7 +135,7 @@ describe('GET /api/audience', () => {
     const db = makeDb(() => [row]);
     const res = await get(db, '/api/audience?from=2026-10-01&to=2026-10-07');
     expect(res.status).toBe(200);
-    expect(res.body.subscribers).toEqual({ total: 110, new: 30, cancelled: 10, net: 20, previousNet: 0, growthPct: 10, netChangePct: null });
+    expect(res.body.subscribers).toEqual({ total: 110, new: 30, cancelled: 10, net: 20, previousNet: 0, start: 100, churnPct: 10, growthPct: 10, netChangePct: null });
     expect(res.body.previousComplete).toBe(true);
   });
 
@@ -143,6 +143,7 @@ describe('GET /api/audience', () => {
     const db = makeDb(() => [{ ...row, ACTIVE_START: 0 }]);
     const res = await get(db, '/api/audience?from=2026-10-01&to=2026-10-07');
     expect(res.body.subscribers.growthPct).toBeNull();
+    expect(res.body.subscribers.churnPct).toBeNull();
   });
 
   it('gives no net comparison when the previous period starts before the data', async () => {

@@ -23,7 +23,7 @@ const RESPONSES = {
   },
   '/api/kpis': { previousComplete: true, kpis: { views: kpi(1_000_000), minutes: kpi(600_000), viewers: kpi(400_000), impressions: kpi(5_000_000), revenue: kpi(80_000), completion: kpi(70) } },
   '/api/trending': { items: [{ id: 'SER1', title: 'Show One', kind: 'Series', genre: 'Drama', thumbnail: '/posters/SER1.svg', views: 50 }] },
-  '/api/audience': { previousComplete: true, subscribers: { total: 5000, new: 300, cancelled: 100, net: 200, previousNet: 100, growthPct: 4.2, netChangePct: 100 } },
+  '/api/audience': { previousComplete: true, subscribers: { total: 5000, new: 300, cancelled: 100, net: 200, previousNet: 100, growthPct: 4.2, churnPct: 2, netChangePct: 100 } },
   '/api/audience/series': { kind: 'overall', points: [{ date: '2026-10-16', value: 3 }, { date: '2026-10-17', value: -1 }] },
   '/api/audience/titles': { items: [{ id: 'SER1', title: 'Show One', kind: 'Series', genre: 'Drama', thumbnail: '/posters/SER1.svg', newSubscribers: 40 }] },
   '/api/timeseries': {
@@ -146,6 +146,7 @@ describe('App: tabs', () => {
     expect(await screen.findByRole('button', { name: /United States/ })).toBeTruthy();
     expect(window.location.search).toBe('?tab=audience');
     expect(await screen.findByText('5,000')).toBeTruthy(); // subscribers total
+    expect(await screen.findByText(/2\.0% churn/)).toBeTruthy();
     await waitFor(() => expect(urls().some((u) => u.startsWith('/api/audience/series') && u.includes('kind=overall'))).toBe(true));
 
     fireEvent.click(screen.getByRole('button', { name: 'New' }));
@@ -154,7 +155,21 @@ describe('App: tabs', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Content' }));
     expect(await screen.findByText('Title One')).toBeTruthy();
-    expect(screen.queryByRole('tab', { name: 'Revenue' })).toBeNull(); // no Revenue tab any more
+  });
+
+  it('has a Revenue tab for owners: top earning titles, revenue per viewer, and an ad-revenue-only note', async () => {
+    render(<App />);
+    await screen.findByText('1M');
+    fireEvent.click(screen.getByRole('tab', { name: 'Revenue' }));
+    expect(window.location.search).toBe('?tab=revenue');
+    expect(await screen.findByText('Top earning titles')).toBeTruthy();
+    await waitFor(() => expect(urls().some((u) => u.startsWith('/api/trending') && u.includes('metric=revenue'))).toBe(true));
+    const card = await screen.findByRole('tab', { name: /Revenue per viewer/ });
+    expect(card.textContent).toContain('$0.20'); // 80,000 revenue / 400,000 viewers
+    expect(screen.getByText(/ad revenue only/i)).toBeTruthy();
+    fireEvent.click(card); // the chart falls back to ad revenue, which the API can aggregate
+    await waitFor(() => expect(urls().some((u) => u.startsWith('/api/timeseries') && u.includes('metric=revenue'))).toBe(true));
+    expect(urls().some((u) => u.includes('revenuePerViewer'))).toBe(false);
   });
 
   it('opens on the tab named in the URL', async () => {
