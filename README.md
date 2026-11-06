@@ -46,13 +46,11 @@ Browser (React + Recharts)  ──►  Express API  ──►  Redis (response c
 - **Ask** (floating button, bottom right) opens a side drawer. It is closed by default and never shows the SQL.
 - Dark theme by default; the sun/moon button in the top bar switches to light.
 
-## Tests
-| Command | What it covers |
+## Tools
+| Command | What it does |
 |---|---|
-| `npm test` | ~290 unit and integration tests: server logic, SQL validator attack corpus, cache, API contracts, React components |
-| `npm run test:e2e` | 55 browser and HTTP tests: real Chrome + real server code with a fake database and model (hermetic, free, deterministic) |
 | `npm run llm:check -w backend` | Live: asks your configured model a few questions and shows what the validator would allow (no database) |
-| `npm run shot -- <url> tests/e2e/shots/x.png [--dark] [--width=390] [--ask="..."]` | Screenshot helper for visual review |
+| `npm run cache:flush -w backend` | Clears the Redis cache |
 
 ## API
 All read-only, backed by `V_STREAM_EVENTS`. Common filters: `from`, `to` (YYYY-MM-DD; default last 14 days of data) and comma-separated
@@ -96,12 +94,9 @@ backend/           the API server (Express)
   scripts/           small tools: flush the cache, check the LLM
 frontend/          the website (React): components/ for the screen, helpers/ for API calls and filter state
 database-setup/    SQL to run once in Snowflake, in numbered order
-tests/             backend/, frontend/ and e2e/ (full-stack browser and security tests, screenshot tool)
-docs/              SECURITY.md and the beginner guide
 ```
 
 ## Security
-See [SECURITY.md](docs/SECURITY.md) for the threat model, controls, the review results and known limitations.
 The short version: the app is **local-only with no login** (it binds to 127.0.0.1); the database user can only `SELECT` from
 one view; model output is untrusted and validated before execution.
 
