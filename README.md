@@ -34,8 +34,8 @@ Browser (React + Recharts)  ──►  Express API  ──►  Redis (response c
    ```
    npm install
    docker compose -f backend/docker-compose.yml up -d redis     # optional: the API works uncached without it
-   npm run dev:server             # API  http://127.0.0.1:3001
-   npm run dev:client             # UI   http://localhost:5173
+   npm run dev:backend             # API  http://127.0.0.1:3001
+   npm run dev:frontend             # UI   http://localhost:5173
    ```
 
 ## Using it
@@ -51,7 +51,7 @@ Browser (React + Recharts)  ──►  Express API  ──►  Redis (response c
 |---|---|
 | `npm test` | ~290 unit and integration tests: server logic, SQL validator attack corpus, cache, API contracts, React components |
 | `npm run test:e2e` | 55 browser and HTTP tests: real Chrome + real server code with a fake database and model (hermetic, free, deterministic) |
-| `npm run llm:check -w server` | Live: asks your configured model a few questions and shows what the validator would allow (no database) |
+| `npm run llm:check -w backend` | Live: asks your configured model a few questions and shows what the validator would allow (no database) |
 | `npm run shot -- <url> tests/e2e/shots/x.png [--dark] [--width=390] [--ask="..."]` | Screenshot helper for visual review |
 
 ## API
@@ -84,7 +84,7 @@ Pick a **fast, non-"thinking" model** (e.g. `gemini-flash-lite-latest`): thinkin
 ### Caching
 Responses are cached by route + normalised parameters (`ad:v1:<route>:<hash>`): filters 1 h, top titles and search 10 min, the rest 5 min.
 `X-Cache` is `HIT`, `MISS` or `BYPASS`. If Redis is down the API keeps working uncached (a breaker retries after 30 s).
-Clear with `npm run cache:flush -w server`; bump `CACHE_VERSION` in `backend/data/cacheKeys.js` after changing queries.
+Clear with `npm run cache:flush -w backend`; bump `CACHE_VERSION` in `backend/data/cacheKeys.js` after changing queries.
 
 ## Project layout
 ```

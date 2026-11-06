@@ -38,12 +38,12 @@ The main idea: never trust user input or LLM output. Only allowlists, bind varia
 
 ## Commands
 
-- `npm run dev:server` (API on 127.0.0.1:3001) and `npm run dev:client` (UI on localhost:5173)
+- `npm run dev:backend` (API on 127.0.0.1:3001) and `npm run dev:frontend` (UI on localhost:5173)
 - `docker compose -f backend/docker-compose.yml up -d redis` is optional. The API still works without Redis, just uncached.
 - `npm test` runs unit and integration tests for server and client.
 - `npm run test:e2e` builds the client, then runs the browser and security tests. They use a fake DB and a fake model, so they need no credentials.
-- `npm run llm:check -w server` tries the real model (no database).
-- `npm run cache:flush -w server` clears Redis.
+- `npm run llm:check -w backend` tries the real model (no database).
+- `npm run cache:flush -w backend` clears Redis.
 - `npm run shot -- <url> tests/e2e/shots/x.png [--dark] [--width=390] [--ask="..."]` takes a screenshot.
 
 ## Common changes
@@ -75,7 +75,7 @@ The main idea: never trust user input or LLM output. Only allowlists, bind varia
 
 ## Things that bit me before
 
-- **Old data after changing a query**: run `npm run cache:flush -w server`, or bump `CACHE_VERSION`. The `X-Cache` header (HIT / MISS / BYPASS) tells you if you got a cached answer.
+- **Old data after changing a query**: run `npm run cache:flush -w backend`, or bump `CACHE_VERSION`. The `X-Cache` header (HIT / MISS / BYPASS) tells you if you got a cached answer.
 - **Old code still running**: only run one API process. A stale one keeps serving the old code. Check with `Get-NetTCPConnection -LocalPort 3001`.
 - **vitest / vite upgrades**: vitest 5 and vite 8 broke the jsdom tests. Stay on vitest 2 and vite 5 for now.
 - **`$'` in replacements**: `String.replace` treats it specially. Use the Edit tool for code that has `$`.
