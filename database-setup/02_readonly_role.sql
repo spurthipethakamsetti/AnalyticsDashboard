@@ -13,7 +13,7 @@ GRANT USAGE ON SCHEMA ANALYTICS_DB.PUBLIC TO ROLE DASH_NL_RO;
 GRANT SELECT ON VIEW ANALYTICS_DB.PUBLIC.V_STREAM_EVENTS TO ROLE DASH_NL_RO;
 
 -- Let the current user switch to the role for testing / Cortex Code sessions.
-GRANT ROLE DASH_NL_RO TO USER SPURTHI2005;
+GRANT ROLE DASH_NL_RO TO USER DURGA2005;
 
 -- Verification (run after granting):
 --   SHOW GRANTS TO ROLE DASH_NL_RO;                      -- expect only the grants above
