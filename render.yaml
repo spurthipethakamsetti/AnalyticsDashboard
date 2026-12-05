@@ -10,7 +10,7 @@ services:
     healthCheckPath: /healthz # does not touch Snowflake, so health checks never wake the warehouse
     envVars:
       - key: NODE_VERSION
-        value: 22
+        value: "22"
       # Public-host settings (see README "Deploy"): reachable by others, so the limits below are switched on.
       - key: HOST
         value: 0.0.0.0
