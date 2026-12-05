@@ -1,7 +1,29 @@
 # Media analytics dashboard
 
-An Instagram Insights-style analytics dashboard for OTT owners and management, over media streaming data in Snowflake, with a natural-language
-"Ask" box that turns plain questions into validated, read-only SQL.
+## The problem
+Streaming owners and managers find out about a viewing drop, a failing title or a spike in cancellations late: in a weekly spreadsheet, or after an
+analyst request. By then the audience has already left. And anyone who cannot write SQL has to wait for someone who can.
+
+## What this does about it
+An Instagram Insights-style dashboard for OTT owners and management, over streaming data in Snowflake. It opens on **what changed** (the three biggest moves
+against the previous period, always including the worst decline) and every view has a shareable link. A natural-language **Ask** box turns plain questions
+into validated, read-only SQL, so no one needs to know the tables.
+
+| A manager asks | Where it is answered |
+|---|---|
+| What changed since last period, and what got worse? | Overview, "What changed" strip |
+| Which titles are drawing viewers right now? | Overview, trending poster rail |
+| Which titles and genres hold attention to the end? | Content tab (sort by Completion), Top performers |
+| Are we gaining or losing subscribers? What did new ones watch first? | Audience tab (growth, churn %, first-watch posters) |
+| Where does ad revenue come from? What is a viewer worth? | Revenue tab (revenue per viewer, by country, platform, genre, network) |
+| Anything else | Ask drawer, typed in plain English |
+
+**About the data:** this is a demo on simulated streaming data (95 invented titles, 60,000 invented subscribers, about 1.2 million viewing sessions), not a real
+company's numbers. Revenue is ad revenue only; subscription fees are not in the data. The same code runs on a real event feed with the same shape.
+
+## Security decisions
+The database user is read-only and sees one curated view. Text typed in Ask goes to an LLM that sees the schema and never any rows, and its SQL must pass a strict
+validator before it runs. Credentials come from the environment only. Details in the Security section below.
 
 ```
 Browser (React + Recharts)  ──►  Express API  ──►  Redis (response cache, optional)

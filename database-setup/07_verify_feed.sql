@@ -1,0 +1,40 @@
+-- Checks for the live feed (07_live_feed.sql). Run read-only as admin after CALL SP_FEED_VIEWING().
+-- Every "must be 0" query should return 0 rows / 0.
+USE ROLE ACCOUNTADMIN;
+USE WAREHOUSE COMPUTE_WH;
+
+-- Watermark and newest data: UTC_DATE should be today (UTC), and LAST_TS close to now.
+SELECT (SELECT LAST_TS FROM ANALYTICS_DB.PUBLIC.FEED_STATE) AS watermark,
+       SYSDATE() AS now_utc,
+       MAX(UTC_DATE) AS newest_date, MAX(START_UTC_TIME) AS newest_session
+FROM ANALYTICS_DB.PUBLIC.FACT_VIEWING;
+
+-- Sessions per day since the seed ended: roughly 10-14k, higher Fri-Sun; today is partial.
+SELECT UTC_DATE, DAYNAME(UTC_DATE) AS dow, COUNT(*) AS sessions, ROUND(SUM(GROSS_REVENUE)) AS revenue
+FROM ANALYTICS_DB.PUBLIC.FACT_VIEWING WHERE UTC_DATE >= '2026-10-21' GROUP BY 1, 2 ORDER BY 1;
+
+-- must be 0: duplicate event ids
+SELECT COUNT(*) AS duplicate_event_ids FROM (SELECT EVENT_ID FROM ANALYTICS_DB.PUBLIC.FACT_VIEWING GROUP BY 1 HAVING COUNT(*) > 1);
+
+-- must be 0: sessions outside the viewer's active period, or before the title was published
+SELECT COUNT(*) AS outside_viewer_period
+FROM ANALYTICS_DB.PUBLIC.FACT_VIEWING f JOIN ANALYTICS_DB.PUBLIC.DIM_VIEWER v ON v.VIEWER_ID = f.VIEWER_ID
+WHERE f.UTC_DATE < v.SIGNUP_DATE OR (v.CANCEL_DATE IS NOT NULL AND f.UTC_DATE >= v.CANCEL_DATE);
+SELECT COUNT(*) AS before_publish
+FROM ANALYTICS_DB.PUBLIC.FACT_VIEWING f JOIN ANALYTICS_DB.PUBLIC.DIM_TITLE t ON t.MEDIA_ID = f.MEDIA_ID
+WHERE f.UTC_DATE < t.PUBLISHED_DATE;
+
+-- must be 0: ads/revenue for non-ad viewers, ad viewers without ads, completion over 100%, orphan viewers
+SELECT COUNT(*) AS bad_ads
+FROM ANALYTICS_DB.PUBLIC.FACT_VIEWING f JOIN ANALYTICS_DB.PUBLIC.DIM_VIEWER v ON v.VIEWER_ID = f.VIEWER_ID
+WHERE (v.ACCESS = 'Subscription' AND (f.AD_IMPRESSIONS <> 0 OR f.GROSS_REVENUE <> 0)) OR (v.ACCESS = 'Ad-supported' AND f.AD_IMPRESSIONS < 1);
+SELECT COUNT(*) AS bad_completion FROM ANALYTICS_DB.PUBLIC.FACT_VIEWING WHERE PERCENTAGE_DELIVERED > 100 OR PERCENTAGE_DELIVERED < 0;
+SELECT COUNT(*) AS orphan_viewers FROM ANALYTICS_DB.PUBLIC.FACT_VIEWING f WHERE NOT EXISTS (SELECT 1 FROM ANALYTICS_DB.PUBLIC.DIM_VIEWER v WHERE v.VIEWER_ID = f.VIEWER_ID);
+
+-- Audience movement since the seed ended: sign-ups ~150/day, cancellations ~40/day.
+SELECT SIGNUP_DATE AS day, COUNT(*) AS signups FROM ANALYTICS_DB.PUBLIC.DIM_VIEWER WHERE SIGNUP_DATE >= '2026-10-28' GROUP BY 1 ORDER BY 1;
+SELECT CANCEL_DATE AS day, COUNT(*) AS cancels FROM ANALYTICS_DB.PUBLIC.DIM_VIEWER WHERE CANCEL_DATE >= '2026-10-28' GROUP BY 1 ORDER BY 1;
+
+-- Once the task is resumed: recent runs should be SUCCEEDED.
+-- SELECT NAME, STATE, SCHEDULED_TIME, COMPLETED_TIME, ERROR_MESSAGE
+-- FROM TABLE(ANALYTICS_DB.INFORMATION_SCHEMA.TASK_HISTORY(TASK_NAME => 'TASK_FEED_VIEWING', RESULT_LIMIT => 10));

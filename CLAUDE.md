@@ -29,6 +29,8 @@ React (Vite) -> Express -> Redis cache -> Snowflake, plus LLM text-to-SQL ("Ask"
 - Branch `master` (PRs target `main`), single checkout, no worktrees. Redesign merged.
 - OTT redesign done (on `master`): Overview / Content / Audience tabs (Instagram-Insights style: KPI cards, poster rails, content list, subscriber growth), Advanced mode (`adv=`), Ask drawer (no SQL shown), dark default theme. New endpoints `/api/trending`, `/api/audience`, `/api/audience/series`, `/api/audience/titles`; URL param `growth=overall|new|cancelled`. `/api/ask` still returns `sql`, the client just doesn't show it.
 - Owner/management update (on `master`): "What changed" strip on Overview (3 biggest moves vs previous period, always incl. the worst decline; `WhatChanged` in `KpiTabs.jsx`), Content tab "Top performers" poster rail (follows the sort pills), new Revenue tab (`tab=revenue`), a "Revenue per viewer" card derived client-side from the kpis, and `churnPct` + `start` in `/api/audience` (shown on the Audience summary). Revenue is ad revenue only; subscription fees are not in the data.
+- Problem statement (README top + `AboutPanel` in the top bar): owners/managers learn about drops and churn too late and need an analyst for questions. Keep README and `AboutPanel` consistent; the demo data is simulated and the docs must say so.
+- Live feed: `database-setup/07_live_feed.sql` + `07_verify_feed.sql` are written but NOT run (Snowflake trial ended; billing needed first). Phase 2 (public deploy) comes after.
 - Client entry: `frontend/App.jsx`; state/URL in `frontend/helpers/filters.js`; per-tab metrics in `frontend/helpers/dims.js`.
 - File structure simplified (merged into `master`; the old `server/client` layout is gone). Behavior unchanged.
 

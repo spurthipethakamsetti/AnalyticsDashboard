@@ -264,6 +264,8 @@ tr.total td { background: var(--ghost); }
 .drawer > header h2 { margin: 0; font-size: 16px; }
 .drawer .ask-form { flex-direction: column; }
 .drawer .popover.wide { width: min(380px, calc(100vw - 64px)); }
+.about-text { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.about-where { color: var(--text-muted); font-size: 12px; white-space: nowrap; }
 
 @media (max-width: 960px) {
   .adv-body { grid-template-columns: 1fr; }

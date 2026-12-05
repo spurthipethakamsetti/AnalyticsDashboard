@@ -15,6 +15,7 @@ import { NewSubscribersRail, TrendingRail } from './components/PosterRail.jsx';
 import { Pills, Tabs } from './components/Tabs.jsx';
 import { AdvancedView } from './components/AdvancedView.jsx';
 import { AskDrawer } from './components/AskDrawer.jsx';
+import { AboutPanel } from './components/AboutPanel.jsx';
 import { ThemeToggle } from './components/ThemeToggle.jsx';
 
 const SORT_PILLS = TAB_METRICS.content.map((id) => ({ id, label: PILL_LABELS[id] }));
@@ -54,6 +55,7 @@ export default function App() {
       <h1>Media Analytics</h1>
       <div className="topbar-right">
         <span className="sub">{bounds ? `Data: ${formatRange(bounds.min, bounds.max)}` : 'Loading…'}</span>
+        <AboutPanel onGoTab={actions.setTab} />
         <ThemeToggle />
       </div>
     </div>
