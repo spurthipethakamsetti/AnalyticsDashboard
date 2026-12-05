@@ -25,7 +25,8 @@ export function createSnowflakeClient(config, { sdk = snowflake } = {}) {
         account: config.account,
         username: config.username,
         authenticator: 'SNOWFLAKE_JWT',
-        privateKeyPath: config.privateKeyPath,
+        // A host without files passes the PEM text itself; locally the key stays in a file outside the repo.
+        ...(config.privateKey ? { privateKey: config.privateKey } : { privateKeyPath: config.privateKeyPath }),
         warehouse: config.warehouse,
         database: config.database,
         schema: config.schema,

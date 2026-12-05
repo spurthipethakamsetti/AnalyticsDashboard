@@ -1,0 +1,46 @@
+# Render Blueprint: one web service that serves the website and the API from a single URL.
+# Secrets are NOT stored here: the entries marked `sync: false` are typed into the Render dashboard.
+services:
+  - type: web
+    name: media-analytics
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz # does not touch Snowflake, so health checks never wake the warehouse
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      # Public-host settings (see README "Deploy"): reachable by others, so the limits below are switched on.
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "1"
+      - key: CACHE_DRIVER
+        value: memory
+      - key: ASK_EXPOSE_SQL
+        value: "false"
+      - key: ASK_DAILY_CAP
+        value: "300"
+      # Snowflake: the limited service user (SELECT on one view only).
+      - key: SNOWFLAKE_USER
+        value: DASH_APP_SVC
+      - key: SNOWFLAKE_ROLE
+        value: DASH_NL_RO
+      - key: SNOWFLAKE_WAREHOUSE
+        value: COMPUTE_WH
+      - key: SNOWFLAKE_DATABASE
+        value: ANALYTICS_DB
+      - key: SNOWFLAKE_SCHEMA
+        value: PUBLIC
+      - key: SNOWFLAKE_ACCOUNT
+        sync: false
+      - key: SNOWFLAKE_PRIVATE_KEY_B64
+        sync: false
+      # Ask (any OpenAI-compatible API reachable from the internet; a local Ollama will not work on a host).
+      - key: LLM_BASE_URL
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false

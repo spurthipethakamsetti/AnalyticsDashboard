@@ -68,6 +68,18 @@ Browser (React + Recharts)  ──►  Express API  ──►  Redis (response c
 - **Ask** (floating button, bottom right) opens a side drawer. It is closed by default and never shows the SQL.
 - Dark theme by default; the sun/moon button in the top bar switches to light.
 
+## Deploy (one public URL)
+The API also serves the built website, so the whole site is one web service. `render.yaml` describes it for [Render](https://render.com) (free plan works).
+1. Push the repo to GitHub (the `.env` file and `*.p8` keys are git-ignored; never commit them).
+2. In Render: **New → Blueprint**, pick the repo. Fill the secret values it asks for: `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_PRIVATE_KEY_B64`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`.
+   `SNOWFLAKE_PRIVATE_KEY_B64` is the service user's key file as base64. In PowerShell (copies it to the clipboard without showing it):
+   `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\.snowflake\keys\app_rsa_key.p8")) | Set-Clipboard`
+3. Deploy. Open the URL Render gives you. The free plan sleeps when idle, so the first visit after a pause takes about a minute.
+
+What makes a public URL safe enough here: the database user can only `SELECT` from one view; the host binds `0.0.0.0` only together with a per-visitor limit on `/api` (`API_RATE_PER_MIN`),
+a per-visitor and a daily cap on Ask (`ASK_DAILY_CAP`), the generated SQL left out of Ask answers (`ASK_EXPOSE_SQL=false`), and an in-process cache (`CACHE_DRIVER=memory`) so page views do not become warehouse queries.
+There is still no login: anyone with the link can use it, and Snowflake and model credits are the cost. Keep the live-feed task suspended unless you need it.
+
 ## Tools
 | Command | What it does |
 |---|---|
@@ -119,8 +131,8 @@ database-setup/    SQL to run once in Snowflake, in numbered order
 ```
 
 ## Security
-The short version: the app is **local-only with no login** (it binds to 127.0.0.1); the database user can only `SELECT` from
-one view; model output is untrusted and validated before execution.
+The short version: there is **no login**. Locally the app binds to 127.0.0.1; a public deployment (see Deploy) opens it to anyone with the link and adds rate limits instead.
+The database user can only `SELECT` from one view; model output is untrusted and validated before execution.
 
 ## Troubleshooting
 - **`/api/health` shows `snowflake: down`:** check the `SNOWFLAKE_*` values, that the public key is registered on the service user, and the key path.
