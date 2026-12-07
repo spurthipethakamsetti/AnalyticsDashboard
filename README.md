@@ -71,13 +71,36 @@ Browser (React + Recharts)  ──►  Express API  ──►  Redis (response c
 ## Deploy (one public URL)
 The API also serves the built website, so the whole site is one web service. `render.yaml` describes it for [Render](https://render.com) (free plan works).
 1. Push the repo to GitHub (the `.env` file and `*.p8` keys are git-ignored; never commit them).
-2. In Render: **New → Blueprint**, pick the repo. Fill the secret values it asks for: `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_PRIVATE_KEY_B64`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`.
+2. In Render: **New → Blueprint**, pick the repo (it creates the web service and a Key Value cache, `media-cache`). Fill the secret values it asks for: `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_PRIVATE_KEY_B64`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`.
    `SNOWFLAKE_PRIVATE_KEY_B64` is the service user's key file as base64. In PowerShell (copies it to the clipboard without showing it):
    `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\.snowflake\keys\app_rsa_key.p8")) | Set-Clipboard`
 3. Deploy. Open the URL Render gives you. The free plan sleeps when idle, so the first visit after a pause takes about a minute.
 
+**No GitHub? Upload the folder to Railway instead** (`railway.json` holds its build and start commands; `railway up` skips everything in `.gitignore`, so `.env` and keys never leave your computer):
+```
+npm i -g @railway/cli
+railway login
+railway init            # new project
+railway up              # uploads this folder and builds it
+railway domain          # gives you the public https address
+```
+In the project's **Variables** tab (Raw Editor) paste these non-secret settings, then add the five secrets listed above:
+```
+NODE_VERSION=22
+HOST=0.0.0.0
+TRUST_PROXY=1
+CACHE_DRIVER=memory
+ASK_EXPOSE_SQL=false
+ASK_DAILY_CAP=300
+SNOWFLAKE_USER=DASH_APP_SVC
+SNOWFLAKE_ROLE=DASH_NL_RO
+SNOWFLAKE_WAREHOUSE=COMPUTE_WH
+SNOWFLAKE_DATABASE=ANALYTICS_DB
+SNOWFLAKE_SCHEMA=PUBLIC
+```
+
 What makes a public URL safe enough here: the database user can only `SELECT` from one view; the host binds `0.0.0.0` only together with a per-visitor limit on `/api` (`API_RATE_PER_MIN`),
-a per-visitor and a daily cap on Ask (`ASK_DAILY_CAP`), the generated SQL left out of Ask answers (`ASK_EXPOSE_SQL=false`), and an in-process cache (`CACHE_DRIVER=memory`) so page views do not become warehouse queries.
+a per-visitor and a daily cap on Ask (`ASK_DAILY_CAP`), the generated SQL left out of Ask answers (`ASK_EXPOSE_SQL=false`), and a Redis cache (`CACHE_DRIVER=redis`, with an in-process fallback) so page views do not become warehouse queries.
 There is still no login: anyone with the link can use it, and Snowflake and model credits are the cost. Keep the live-feed task suspended unless you need it.
 
 ## Tools
@@ -114,9 +137,14 @@ Choose a provider with `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` (any OpenAI-co
 Pick a **fast, non-"thinking" model** (e.g. `gemini-flash-lite-latest`): thinking models take 20 s or more even for simple questions.
 
 ### Caching
-Responses are cached by route + normalised parameters (`ad:v1:<route>:<hash>`): filters 1 h, top titles and search 10 min, the rest 5 min.
-`X-Cache` is `HIT`, `MISS` or `BYPASS`. If Redis is down the API keeps working uncached (a breaker retries after 30 s).
+Every request is answered **Redis first, Snowflake only on a miss**. Responses are cached by route + normalised parameters + a **data version**
+(`ad:v2:<route>:<hash>`). The data version is a small fingerprint of the data (row count, newest session, cancellations) that the API re-checks at most every 15 seconds,
+so when new rows land in Snowflake every cached answer is refreshed within seconds, and while nothing changes everything is served from the cache.
+The old time limits (filters 1 h, top titles and search 10 min, the rest 5 min) only clean up unused entries.
+The page also re-asks the API every 30 seconds while the tab is visible and only redraws what changed.
+`X-Cache` is `HIT`, `MISS` or `BYPASS`. If Redis is down, an in-process cache stands in (a breaker retries Redis after 30 s), so Snowflake stays shielded.
 Clear with `npm run cache:flush -w backend`; bump `CACHE_VERSION` in `backend/data/cacheKeys.js` after changing queries.
+On Render the cache is a Key Value (Redis) service defined in `render.yaml`; locally use `docker compose -f backend/docker-compose.yml up -d redis`.
 
 ## Project layout
 ```

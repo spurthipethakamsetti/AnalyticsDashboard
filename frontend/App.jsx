@@ -1,7 +1,6 @@
 import { useApi } from './helpers/useApi.js';
 import { TABS, filterParams, resolveRange, useFilters } from './helpers/filters.js';
 import { PILL_LABELS, TAB_METRICS, apiMetric } from './helpers/dims.js';
-import { formatRange } from './helpers/format.js';
 import { FilterBar } from './components/FilterBar.jsx';
 import { KpiTabs, WhatChanged } from './components/KpiTabs.jsx';
 import { TimeSeriesPanel } from './components/TimeSeriesPanel.jsx';
@@ -54,7 +53,6 @@ export default function App() {
     <div className="topbar">
       <h1>Media Analytics</h1>
       <div className="topbar-right">
-        <span className="sub">{bounds ? `Data: ${formatRange(bounds.min, bounds.max)}` : 'Loading…'}</span>
         <AboutPanel onGoTab={actions.setTab} />
         <ThemeToggle />
       </div>

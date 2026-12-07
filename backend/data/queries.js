@@ -15,6 +15,17 @@ export async function getDateBounds(db) {
   return { min: row?.MIN_DATE ?? null, max: row?.MAX_DATE ?? null };
 }
 
+/**
+ * A cheap fingerprint of the data: it changes whenever sessions are added or a viewer cancels, so cached
+ * answers can be refreshed the moment new data lands instead of waiting for a timer.
+ */
+export async function getDataVersion(db) {
+  const [row] = await db.executeQuery(
+    `SELECT COUNT(*) AS N, TO_VARCHAR(MAX(START_UTC_TIME), 'YYYYMMDDHH24MISS') AS LAST_AT, COUNT_IF(VIEWER_CANCEL_DATE IS NOT NULL) AS CANCELLED FROM ${VIEW}`,
+  );
+  return `${row?.N ?? 0}-${row?.LAST_AT ?? 'none'}-${row?.CANCELLED ?? 0}`;
+}
+
 const DEFAULT_RANGE_DAYS = 14;
 
 /** Uses the (cacheable) bounds provider when the caller supplies one. */

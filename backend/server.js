@@ -16,7 +16,8 @@ try {
 }
 
 const db = createSnowflakeClient(config.snowflake);
-const cache = config.cacheDriver === 'memory' ? createMemoryCache() : createCache({ url: config.redisUrl });
+// Redis first, then Snowflake. If Redis is unreachable the in-process cache stands in, so Snowflake is still shielded.
+const cache = config.cacheDriver === 'memory' ? createMemoryCache() : createCache({ url: config.redisUrl, fallback: createMemoryCache() });
 const llm = createLlmClient(config.llm);
 
 // Serve the built website too when it exists (production: `npm run build` first). In dev, Vite serves it.

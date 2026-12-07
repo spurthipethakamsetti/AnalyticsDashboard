@@ -6,6 +6,8 @@ export const KEY_PREFIX = `ad:${CACHE_VERSION}:`;
 
 /** Time-to-live in seconds per cached resource. */
 export const TTL = {
+  // How long the "has the data changed?" check is trusted. This is the freshness delay for new data.
+  version: 15,
   bounds: 300,
   filters: 3600,
   kpis: 300,

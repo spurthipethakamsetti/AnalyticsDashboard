@@ -7,9 +7,11 @@ const BREAKER_MS = 30_000;
  * Read-through cache that fails open: any Redis problem means "compute it
  * yourself" (status BYPASS), never an error for the caller. After a failure the
  * breaker skips Redis for 30 s so a dead Redis adds no latency.
+ * `fallback` (another cache with the same interface, e.g. the in-process one) serves while Redis is down, so a Redis
+ * outage costs speed, not a warehouse query per request. Order of lookup: Redis, then the fallback, then Snowflake.
  * `client` is injectable for tests.
  */
-export function createCache({ url, client, now = Date.now, log = console } = {}) {
+export function createCache({ url, client, fallback = null, now = Date.now, log = console } = {}) {
   const redis =
     client ??
     new Redis(url, {
@@ -45,8 +47,11 @@ export function createCache({ url, client, now = Date.now, log = console } = {})
   const ready = (redis.connect?.() ?? Promise.resolve()).catch(fail);
 
   /** Returns { value, status: 'HIT' | 'MISS' | 'BYPASS' }. Errors from `compute` propagate and are never cached. */
+  const whileRedisIsDown = (key, ttlSeconds, compute) =>
+    fallback ? fallback.wrap(key, ttlSeconds, compute) : compute().then((value) => ({ value, status: 'BYPASS' }));
+
   async function wrap(key, ttlSeconds, compute) {
-    if (tripped()) return { value: await compute(), status: 'BYPASS' };
+    if (tripped()) return whileRedisIsDown(key, ttlSeconds, compute);
 
     try {
       const hit = await redis.get(key);
@@ -54,7 +59,7 @@ export function createCache({ url, client, now = Date.now, log = console } = {})
       if (hit !== null) return { value: JSON.parse(hit), status: 'HIT' };
     } catch (err) {
       fail(err);
-      return { value: await compute(), status: 'BYPASS' };
+      return whileRedisIsDown(key, ttlSeconds, compute);
     }
 
     // Collapse concurrent identical misses into one computation.
@@ -100,6 +105,7 @@ export function createCache({ url, client, now = Date.now, log = console } = {})
   }
 
   async function close() {
+    await fallback?.close();
     try {
       await redis.quit();
     } catch {

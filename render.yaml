@@ -1,6 +1,13 @@
 # Render Blueprint: one web service that serves the website and the API from a single URL.
 # Secrets are NOT stored here: the entries marked `sync: false` are typed into the Render dashboard.
 services:
+  # Redis-compatible cache (Render calls it Key Value). The web service looks here first and goes to Snowflake only on a miss.
+  # Not reachable from the internet (empty allow list); only the web service below connects to it.
+  - type: keyvalue
+    name: media-cache
+    plan: free
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []
   - type: web
     name: media-analytics
     runtime: node
@@ -17,7 +24,12 @@ services:
       - key: TRUST_PROXY
         value: "1"
       - key: CACHE_DRIVER
-        value: memory
+        value: redis # if Redis is ever unreachable the app falls back to an in-process cache
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: media-cache
+          property: connectionString
       - key: ASK_EXPOSE_SQL
         value: "false"
       - key: ASK_DAILY_CAP
